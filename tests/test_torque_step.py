@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from balance_env import apply_torque, model, reset_robot
+from environments.balance_env import apply_torque, model, reset_robot
 
 
 class TorqueStepTest(unittest.TestCase):

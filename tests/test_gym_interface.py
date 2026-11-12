@@ -7,7 +7,7 @@ from gymnasium.utils.env_checker import check_env as gym_check
 from stable_baselines3.common.env_checker import check_env as sb3_check
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from gym_balance_env import BalanceEnv
+from environments.gym_balance_env import BalanceEnv
 
 
 class GymInterfaceTest(unittest.TestCase):
