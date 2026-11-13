@@ -29,7 +29,13 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--log-window", type=int, default=20, help="Completed episodes in the rolling average")
     parser.add_argument("--resume-run", type=Path, help="Fine-tune an existing run into a NEW run folder")
+    parser.add_argument("--learning-rate", type=float, help="Override the optimizer learning rate")
+    parser.add_argument("--log-std", type=float, help="Set the initial log standard deviation of actions")
     args = parser.parse_args()
+    if args.learning_rate is not None and not 0 < args.learning_rate <= 1:
+        parser.error("--learning-rate must be between 0 and 1")
+    if args.log_std is not None and not -12 <= args.log_std <= 0:
+        parser.error("--log-std must be between -12 and 0")
     if args.log_window < 1:
         parser.error("--log-window must be positive")
     if args.steps < 1:
@@ -82,6 +88,11 @@ def main():
         },
     }
 
+    if args.learning_rate is not None:
+        ppo_settings["learning_rate"] = args.learning_rate
+    if args.log_std is not None:
+        ppo_settings["policy_kwargs"]["log_std_init"] = args.log_std
+
     # Save settings and the environment/reward sources alongside the model.
     # This lets us check what a run used after we start changing the reward.
     settings = {
@@ -94,6 +105,8 @@ def main():
         "ppo": ppo_settings,
         "parent_run": str(parent) if args.resume_run else None,
         "parent_training_steps": parent_steps,
+        "learning_rate_override": args.learning_rate,
+        "log_std_override": args.log_std,
         "parent_model_sha256": hashlib.sha256((parent / "final_model.zip").read_bytes()).hexdigest() if args.resume_run else None,
     }
     (run_dir / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
@@ -113,7 +126,12 @@ def main():
     # There is no PD or PID controller between PPO and the motors.
     if args.resume_run:
         # Keep the learned policy and optimizer. Count the new decisions separately.
-        agent = PPO.load(str(parent / "final_model.zip"), env=env, device="cpu", seed=args.seed)
+        overrides = {"learning_rate": args.learning_rate} if args.learning_rate is not None else {}
+        agent = PPO.load(str(parent / "final_model.zip"), env=env, device="cpu", seed=args.seed, **overrides)
+        if args.log_std is not None:
+            # Smaller action noise lets us tune a balanced policy without large kicks.
+            with torch.no_grad():
+                agent.policy.log_std.fill_(args.log_std)
     else:
         agent = PPO("MlpPolicy", env, seed=args.seed, device="cpu", verbose=1, **ppo_settings)
     agent.set_logger(configure(str(run_dir), ["stdout", "csv"]))

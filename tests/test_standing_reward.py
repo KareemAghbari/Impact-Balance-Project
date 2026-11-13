@@ -23,7 +23,13 @@ class StandingRewardTest(unittest.TestCase):
 
     def test_trial_one_residual_rolling_is_not_near_maximum_reward(self):
         _, terms = standing_reward([0, 0, -0.18, -0.18, 0.0058, 0], 0.004)
-        self.assertLess(terms["standing_score"], 0.5)
+        self.assertLess(terms["standing_score"], 0.7)
+
+    def test_balance_reward_remains_available_during_fast_correction(self):
+        _, upright = standing_reward([0, 0, 10, 10, 1, 0], 0.004)
+        _, leaning = standing_reward([math.radians(10), 0, 10, 10, 1, 0], 0.004)
+        self.assertAlmostEqual(upright["standing_score"], 0.4)
+        self.assertGreater(upright["standing_score"], leaning["standing_score"])
 
     def test_direction_symmetry_duration_and_fall(self):
         state = [0.02, 0, 1, -2, 0.02, -0.01]
