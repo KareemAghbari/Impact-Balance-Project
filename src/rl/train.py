@@ -19,6 +19,7 @@ from stable_baselines3.common.monitor import Monitor
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from rl.env import BalanceEnv
+from rl.policy import EquilibriumPolicy
 from rl.progress import EPISODE_METRICS, TrainingProgress
 
 
@@ -31,6 +32,7 @@ def main():
     parser.add_argument("--resume-run", type=Path, help="Fine-tune an existing run into a NEW run folder")
     parser.add_argument("--learning-rate", type=float, help="Override the optimizer learning rate")
     parser.add_argument("--log-std", type=float, help="Set the initial log standard deviation of actions")
+    parser.add_argument("--center-policy", action="store_true", help="Require zero mean torque at the stationary balance state")
     args = parser.parse_args()
     if args.learning_rate is not None and not 0 < args.learning_rate <= 1:
         parser.error("--learning-rate must be between 0 and 1")
@@ -107,6 +109,7 @@ def main():
         "parent_training_steps": parent_steps,
         "learning_rate_override": args.learning_rate,
         "log_std_override": args.log_std,
+        "center_policy": args.center_policy,
         "parent_model_sha256": hashlib.sha256((parent / "final_model.zip").read_bytes()).hexdigest() if args.resume_run else None,
     }
     (run_dir / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
@@ -116,6 +119,7 @@ def main():
         Path(__file__),
         ROOT / "src/rl/env.py",
         ROOT / "src/rl/progress.py",
+        ROOT / "src/rl/policy.py",
         ROOT / "src/environments/balance_env.py",
         ROOT / "src/rl/reward.py",
         ROOT / "models/reference_robot.xml",
@@ -127,13 +131,15 @@ def main():
     if args.resume_run:
         # Keep the learned policy and optimizer. Count the new decisions separately.
         overrides = {"learning_rate": args.learning_rate} if args.learning_rate is not None else {}
+        if args.center_policy:
+            overrides["custom_objects"] = {"policy_class": EquilibriumPolicy}
         agent = PPO.load(str(parent / "final_model.zip"), env=env, device="cpu", seed=args.seed, **overrides)
         if args.log_std is not None:
             # Smaller action noise lets us tune a balanced policy without large kicks.
             with torch.no_grad():
                 agent.policy.log_std.fill_(args.log_std)
     else:
-        agent = PPO("MlpPolicy", env, seed=args.seed, device="cpu", verbose=1, **ppo_settings)
+        agent = PPO(EquilibriumPolicy if args.center_policy else "MlpPolicy", env, seed=args.seed, device="cpu", verbose=1, **ppo_settings)
     agent.set_logger(configure(str(run_dir), ["stdout", "csv"]))
 
     # Checkpoints keep intermediate policies. The final policy isn't always the best.
