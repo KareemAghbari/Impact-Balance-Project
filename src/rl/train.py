@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 import torch
+import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import CheckpointCallback
 from stable_baselines3.common.logger import configure
@@ -20,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from rl.env import BalanceEnv
 from rl.policy import EquilibriumPolicy
+from rl.observation_options import TrainingOptions, SCALES, change_input_scales
 from rl.progress import EPISODE_METRICS, TrainingProgress
 
 
@@ -33,6 +35,9 @@ def main():
     parser.add_argument("--learning-rate", type=float, help="Override the optimizer learning rate")
     parser.add_argument("--log-std", type=float, help="Set the initial log standard deviation of actions")
     parser.add_argument("--center-policy", action="store_true", help="Require zero mean torque at the stationary balance state")
+    parser.add_argument("--normalize-observations", action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument("--reward-mode", choices=("base", "damped"))
+    parser.add_argument("--reset-optimizer", action="store_true")
     args = parser.parse_args()
     if args.learning_rate is not None and not 0 < args.learning_rate <= 1:
         parser.error("--learning-rate must be between 0 and 1")
@@ -68,8 +73,12 @@ def main():
     frame_skip = 2
     episode_seconds = 20.0
     torch.set_num_threads(1)  # A small network doesn't need lots of CPU threads.
+    inherited = parent_settings if args.resume_run else {}
+    normalize = args.normalize_observations if args.normalize_observations is not None else inherited.get("normalize_observations", False)
+    reward_mode = args.reward_mode or inherited.get("reward_mode", "base")
     env = Monitor(
-        BalanceEnv(frame_skip=frame_skip, episode_seconds=episode_seconds),
+        TrainingOptions(BalanceEnv(frame_skip=frame_skip, episode_seconds=episode_seconds),
+                        normalize=normalize, reward_mode=reward_mode),
         filename=str(run_dir / "episodes"),
         info_keywords=EPISODE_METRICS,
     )
@@ -101,6 +110,11 @@ def main():
         "requested_steps": args.steps,
         "log_window_episodes": args.log_window,
         "seed": args.seed,
+        "training_options": True,
+        "normalize_observations": normalize,
+        "observation_scales": (SCALES if normalize else np.ones(6)).tolist(),
+        "reward_mode": reward_mode,
+        "reset_optimizer": args.reset_optimizer,
         "frame_skip": frame_skip,
         "control_dt_seconds": env.unwrapped.control_dt,
         "episode_seconds": episode_seconds,
@@ -120,6 +134,7 @@ def main():
         ROOT / "src/rl/env.py",
         ROOT / "src/rl/progress.py",
         ROOT / "src/rl/policy.py",
+        ROOT / "src/rl/observation_options.py",
         ROOT / "src/environments/balance_env.py",
         ROOT / "src/rl/reward.py",
         ROOT / "models/reference_robot.xml",
@@ -140,6 +155,17 @@ def main():
                 agent.policy.log_std.fill_(args.log_std)
     else:
         agent = PPO(EquilibriumPolicy if args.center_policy else "MlpPolicy", env, seed=args.seed, device="cpu", verbose=1, **ppo_settings)
+    if args.resume_run:
+        old_scales = np.array(inherited.get("observation_scales", np.ones(6)))
+        new_scales = SCALES if normalize else np.ones(6)
+        if not np.array_equal(old_scales, new_scales):
+            change_input_scales(agent.policy, old_scales, new_scales)
+        if args.reset_optimizer or not np.array_equal(old_scales, new_scales):
+            # Old Adam moments use the old parameter units.
+            agent.policy.optimizer = agent.policy.optimizer_class(
+                agent.policy.parameters(), lr=float(agent.learning_rate), **agent.policy.optimizer_kwargs)
+            settings["reset_optimizer"] = True
+
     # Record the settings actually loaded, including any inherited parent settings.
     settings["effective_learning_rate"] = float(agent.learning_rate)
     settings["effective_initial_std"] = float(agent.policy.log_std.exp().detach().cpu().mean())

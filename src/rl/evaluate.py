@@ -14,6 +14,8 @@ from stable_baselines3 import PPO
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from rl.env import BalanceEnv
+from rl.observation_options import TrainingOptions
+from environments.balance_env import read_observation
 
 
 # The shared environment records the same hold metrics during training and evaluation.
@@ -56,8 +58,15 @@ def main():
         if (snapshot / "policy.py").read_bytes() != policy_source.read_bytes():
             parser.error("Policy source differs from training snapshot")
 
+    if settings.get("training_options"):
+        if (snapshot / "observation_options.py").read_bytes() != (ROOT / "src/rl/observation_options.py").read_bytes():
+            parser.error("Observation/reward wrapper differs from training snapshot")
+
     agent = PPO.load(str(args.run / "final_model.zip"), device="cpu")
     env = EvaluationEnv(frame_skip=settings["frame_skip"], episode_seconds=settings["episode_seconds"])
+    if settings.get("training_options"):
+        env = TrainingOptions(env, normalize=settings.get("normalize_observations", False),
+                              reward_mode=settings.get("reward_mode", "base"))
     output = args.run / "evaluation" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     output.mkdir(parents=True)
     summaries, traces = [], []
@@ -65,21 +74,34 @@ def main():
         for seed in range(args.seed, args.seed + args.episodes):
             observation, _ = env.reset(seed=seed)
             total_reward = 0.0
+            settling_entry = None
+            wheel_travel = 0.0
+            previous_angles = env.unwrapped.data.qpos[-2:].copy()
             while True:
                 # Evaluation uses the policy's chosen action without exploration noise.
                 action, _ = agent.predict(observation, deterministic=True)
                 observation, reward, terminated, truncated, info = env.step(action)
                 total_reward += reward
+                raw = read_observation(env.unwrapped.data)
+                angles = env.unwrapped.data.qpos[-2:].copy()
+                wheel_travel += 0.0325 * float(np.abs(angles - previous_angles).mean())
+                previous_angles = angles
+                if settling_entry is None and env.unwrapped.hold >= 10 - 1e-9:
+                    settling_entry = info["sim_time"] - env.unwrapped.hold
                 traces.append(dict(seed=seed, time_s=info["sim_time"],
-                    pitch_error_deg=float(np.rad2deg(observation[0])),
-                    left_rad_s=float(observation[2]), right_rad_s=float(observation[3]),
-                    speed_m_s=float(np.linalg.norm(observation[4:6])), torque_nm=info["torque_nm"]))
+                    pitch_error_deg=float(np.rad2deg(raw[0])),
+                    left_rad_s=float(raw[2]), right_rad_s=float(raw[3]),
+                    speed_m_s=float(np.linalg.norm(raw[4:6])), torque_nm=info["torque_nm"]))
                 if terminated or truncated:
                     break
-            success = env.longest_hold >= 10 - 1e-9 and not terminated
+            success = env.unwrapped.longest_hold >= 10 - 1e-9 and not terminated
             summaries.append(dict(seed=seed, reward=total_reward, fell=terminated,
-                duration_s=info["sim_time"], longest_hold_s=env.longest_hold, success=success))
-            print(f"Seed {seed} | hold {env.longest_hold:.3f} s | success {success}")
+                duration_s=info["sim_time"], longest_hold_s=env.unwrapped.longest_hold, success=success,
+                settling_entry_s=settling_entry, wheel_travel_m=wheel_travel,
+                peak_pitch_error_deg=info["peak_pitch_error_deg"],
+                rms_pitch_error_deg=info["rms_pitch_error_deg"],
+                mean_chassis_speed_m_s=info["mean_chassis_speed_m_s"]))
+            print(f"Seed {seed} | hold {env.unwrapped.longest_hold:.3f} s | success {success}")
     finally:
         env.close()
     write_csv(output / "summary.csv", summaries)
