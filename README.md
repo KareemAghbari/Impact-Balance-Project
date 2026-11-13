@@ -125,3 +125,12 @@ Regenerate them with `python .\src\rl\report.py`.
 To watch the current optimization output without giving control of your screen:
 `Get-Content .\runs\optimization-live.log -Wait -Tail 30`.
 Ctrl+C stops the log viewer only. Training processes are separate.
+
+Optional learning experiments: `--normalize-observations` scales the six existing
+inputs with fixed physical scales; `--reward-mode damped` adds a bounded pitch-rate
+penalty. Success is always measured from the raw state. Scaling a saved policy
+converts its first-layer weights to preserve its initial actor/critic functions;
+optimizer moments then reset. `--reset-optimizer` makes raw-input controls comparable.
+`src/rl/run_study.py` reproduces the matched three-variant fine-tuning study from
+the saved plain reference. It requires that local parent model. Evaluation now
+also records settling entry time, wheel travel and angle/speed measurements.
