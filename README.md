@@ -107,3 +107,21 @@ These live measurements include exploration during training. Use evaluate.py for
 separate deterministic held-out evaluation. The reward and physics are unchanged.
 
 Fine-tuning: pass `--resume-run "runs/balance_ppo/PARENT"` to train.py. It creates a new run, retains the parent policy/optimizer, and records parent plus cumulative training steps. Reward changes are allowed, but physics and observation sources must match. This is additional training, not a budget-matched from-scratch comparison. Trial 2 motion scales are 0.10 rad/s for wheels and 0.010 m/s for chassis speed.
+
+### Plain-environment optimization
+
+`src/rl/policy.py` adds an optional equilibrium constraint: the actor's mean action
+at zero observations is zero. It subtracts the network's resting output from its
+current output. PPO still learns the feedback; there is no PD/PID controller inside.
+This uses knowledge of the calibrated rest state and must be reported when comparing
+architectures. Exploration can still produce nonzero actions during training.
+
+Use `--center-policy` to select it. Fine-tuning also accepts `--learning-rate` and
+`--log-std`; lower values allow smaller changes and smaller random motor kicks.
+Every fine-tuning run preserves its parent and records cumulative training steps.
+See `results/plain_optimization/` for the trial comparison and plots.
+Regenerate them with `python .\src\rl\report.py`.
+
+To watch the current optimization output without giving control of your screen:
+`Get-Content .\runs\optimization-live.log -Wait -Tail 30`.
+Ctrl+C stops the log viewer only. Training processes are separate.

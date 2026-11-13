@@ -109,7 +109,7 @@ def main():
         "parent_training_steps": parent_steps,
         "learning_rate_override": args.learning_rate,
         "log_std_override": args.log_std,
-        "center_policy": args.center_policy,
+        "center_policy": args.center_policy or (args.resume_run is not None and parent_settings.get("center_policy", False)),
         "parent_model_sha256": hashlib.sha256((parent / "final_model.zip").read_bytes()).hexdigest() if args.resume_run else None,
     }
     (run_dir / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
@@ -140,6 +140,12 @@ def main():
                 agent.policy.log_std.fill_(args.log_std)
     else:
         agent = PPO(EquilibriumPolicy if args.center_policy else "MlpPolicy", env, seed=args.seed, device="cpu", verbose=1, **ppo_settings)
+    # Record the settings actually loaded, including any inherited parent settings.
+    settings["effective_learning_rate"] = float(agent.learning_rate)
+    settings["effective_initial_std"] = float(agent.policy.log_std.exp().detach().cpu().mean())
+    settings["effective_rollout_steps"] = agent.n_steps
+    settings["effective_batch_size"] = agent.batch_size
+    (run_dir / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
     agent.set_logger(configure(str(run_dir), ["stdout", "csv"]))
 
     # Checkpoints keep intermediate policies. The final policy isn't always the best.

@@ -1,7 +1,6 @@
 import argparse
 import csv
 import json
-import math
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -15,7 +14,6 @@ from stable_baselines3 import PPO
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from rl.env import BalanceEnv
-from environments.balance_env import balance_pitch
 
 
 # The shared environment records the same hold metrics during training and evaluation.
@@ -52,6 +50,11 @@ def main():
             saved = snapshot / old_name
         if not saved.exists() or saved.read_bytes() != current.read_bytes():
             parser.error(f"Environment snapshot differs: {current.name}. Use matching training code.")
+
+    if settings.get("center_policy"):
+        policy_source = ROOT / "src/rl/policy.py"
+        if (snapshot / "policy.py").read_bytes() != policy_source.read_bytes():
+            parser.error("Policy source differs from training snapshot")
 
     agent = PPO.load(str(args.run / "final_model.zip"), device="cpu")
     env = EvaluationEnv(frame_skip=settings["frame_skip"], episode_seconds=settings["episode_seconds"])
