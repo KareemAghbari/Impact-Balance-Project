@@ -26,7 +26,8 @@ Verify two repeatable strikes, then open the same scene in the viewer. Press **T
 |---|---|
 | [models/](models/) | MuJoCo XML scenes |
 | [src/controllers/](src/controllers/) | PD controller |
-| [src/environments/](src/environments/) | Simulation helpers and Gymnasium interface |
+| [src/environments/](src/environments/) | Shared MuJoCo simulation helpers |
+| [src/rl/](src/rl/) | Active PPO environment, reward, training, evaluation |
 | [scripts/checks/](scripts/checks/) | Runnable experiments and diagnostic comparisons |
 | [scripts/](scripts/) | Viewer and reference demo |
 | [tests/](tests/) | Automated regression checks |
@@ -49,9 +50,45 @@ Mass properties are adapted from [Balancio-Kit v0.7](https://github.com/udesa-li
 Run commands from the repository root.
 
 ```powershell
-& $impactPython .\src\environments\gym_balance_env.py
+& $impactPython .\src\rl\env.py
 & $impactPython .\scripts\checks\check_gym_pd.py
 & $impactPython -m unittest discover -s tests
 ```
 
-New robot XML belongs in models, controllers in src/controllers, and environment logic in src/environments. Add runnable experiments in scripts/checks and repeatable assertions in tests. Git commits and tags track versions of these files.
+New robot XML belongs in models, controllers in src/controllers, and PPO task logic in src/rl. Add runnable experiments in scripts/checks and repeatable assertions in tests. Git commits and tags track versions of these files.
+
+## PPO stationary balance
+
+All active PPO files are together in `src/rl/`:
+
+| File | Purpose |
+|---|---|
+| env.py | Gymnasium environment, observations and torque actions |
+| reward.py | Initial angle and stillness reward |
+| train.py | PPO training, checkpoints, settings and source snapshots |
+| evaluate.py | Deterministic evaluation, CSV measurements and first-trial graphs |
+
+With the project virtual environment active, run from the repository root:
+
+```powershell
+python .\src\rl\train.py --steps 200000 --seed 1
+python .\src\rl\evaluate.py --run "runs\balance_ppo\YOUR-RUN-FOLDER" --episodes 10
+```
+
+Train first, then use the run folder printed by the trainer. Runs stay local under
+`runs/balance_ppo/`. Training uses a provisional 4 ms control interval and direct
+torque control. PPO finishes whole rollouts, so the step count may exceed the request.
+Ctrl+C saves the current policy. Reward weights and PPO settings still need tuning.
+
+Evaluation loads the run's settings and requires matching environment/model sources.
+It writes `summary.csv`, `traces.csv`, and `first_trial.png` under the run's evaluation
+folder. Evaluation seeds start at 1000 and are development seeds, not the final benchmark.
+Success requires a continuous 10-second hold within 1 degree of the calibrated pose,
+each wheel below 0.05 rad/s, horizontal chassis speed below 0.005 m/s, both wheels on
+the floor, and no chassis-floor contact. Hold is measured at every physics step.
+Returning to the starting position is not required. Training reward alone does not
+prove success.
+
+The old configurable training draft has been removed. The existing PD controller
+and completed diagnostic checks remain. PID comparison and projectiles will be added
+to this active pipeline in later work. Private reports remain outside Git tracking.

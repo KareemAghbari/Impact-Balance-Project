@@ -1,0 +1,114 @@
+"""Train PPO on the introductory stationary-balance environment."""
+
+import argparse
+import json
+import shutil
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import torch
+from stable_baselines3 import PPO
+from stable_baselines3.common.callbacks import CheckpointCallback
+from stable_baselines3.common.logger import configure
+from stable_baselines3.common.monitor import Monitor
+
+# Find src from this file's location, so imports don't depend on the terminal folder.
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+from rl.env import BalanceEnv
+
+
+def main():
+    # Change these from the terminal without editing the script for every run.
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--steps", type=int, default=200_000)
+    parser.add_argument("--seed", type=int, default=1)
+    args = parser.parse_args()
+    if args.steps < 1:
+        parser.error("--steps must be positive")
+    if not 0 <= args.seed < 2**32:
+        parser.error("--seed must be between 0 and 4294967295")
+
+    # Each run gets its own folder. Earlier models and logs are kept.
+    run_dir = ROOT / "runs" / "balance_ppo" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    run_dir.mkdir(parents=True, exist_ok=False)
+
+    # One action lasts two 2 ms physics steps: a 4 ms control interval (250 Hz).
+    # This is our starting setting, not a claim that it is the best one for PPO.
+    frame_skip = 2
+    episode_seconds = 20.0
+    torch.set_num_threads(1)  # A small network doesn't need lots of CPU threads.
+    env = Monitor(
+        BalanceEnv(frame_skip=frame_skip, episode_seconds=episode_seconds),
+        filename=str(run_dir / "episodes"),
+    )
+
+    # PPO collects a batch of experience, then updates the policy from that batch.
+    # These settings are a starting point. We'll tune them after looking at results.
+    ppo_settings = {
+        "learning_rate": 3e-4,
+        "n_steps": 2048,       # Environment decisions collected before each update.
+        "batch_size": 64,      # Samples used in each small training batch.
+        "n_epochs": 10,        # Passes through the collected experience.
+        "gamma": 0.998,        # Keep future rewards relevant at a 4 ms interval.
+        "gae_lambda": 0.95,
+        "clip_range": 0.2,     # Limit how much PPO changes its policy at once.
+        "policy_kwargs": {
+            "net_arch": {"pi": [64, 64], "vf": [64, 64]},
+            "log_std_init": -3.0,  # Start with modest random action variation.
+        },
+    }
+
+    # Save settings and the environment/reward sources alongside the model.
+    # This lets us check what a run used after we start changing the reward.
+    settings = {
+        "requested_steps": args.steps,
+        "seed": args.seed,
+        "frame_skip": frame_skip,
+        "control_dt_seconds": env.unwrapped.control_dt,
+        "episode_seconds": episode_seconds,
+        "ppo": ppo_settings,
+    }
+    (run_dir / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
+    snapshot = run_dir / "source_snapshot"
+    snapshot.mkdir()
+    for source in (
+        Path(__file__),
+        ROOT / "src/rl/env.py",
+        ROOT / "src/environments/balance_env.py",
+        ROOT / "src/rl/reward.py",
+        ROOT / "models/reference_robot.xml",
+    ):
+        shutil.copy2(source, snapshot / source.name)
+
+    # The policy reads our six observations and chooses one shared wheel-torque action.
+    # There is no PD or PID controller between PPO and the motors.
+    agent = PPO("MlpPolicy", env, seed=args.seed, device="cpu", verbose=1, **ppo_settings)
+    agent.set_logger(configure(str(run_dir), ["stdout", "csv"]))
+
+    # Checkpoints keep intermediate policies. The final policy isn't always the best.
+    checkpoints = CheckpointCallback(
+        save_freq=25_000,
+        save_path=str(run_dir / "checkpoints"),
+        name_prefix="balance_ppo",
+    )
+    print(f"Run folder: {run_dir}", flush=True)
+    print("Training runs without a viewer. Press Ctrl+C to stop and save.", flush=True)
+    try:
+        # One training step is one policy decision, not one MuJoCo physics step.
+        # PPO finishes whole rollouts, so the actual count can exceed --steps slightly.
+        agent.learn(total_timesteps=args.steps, callback=checkpoints)
+    except KeyboardInterrupt:
+        print("Stopped early. Saving the current policy.", flush=True)
+    finally:
+        agent.save(str(run_dir / "final_model"))
+        settings["actual_steps"] = agent.num_timesteps
+        (run_dir / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
+        env.close()
+    print(f"Saved model: {run_dir / 'final_model.zip'}", flush=True)
+
+
+# Importing this file won't start training. Running it directly will.
+if __name__ == "__main__":
+    main()
