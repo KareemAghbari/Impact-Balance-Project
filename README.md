@@ -134,3 +134,9 @@ optimizer moments then reset. `--reset-optimizer` makes raw-input controls compa
 `src/rl/run_study.py` reproduces the matched three-variant fine-tuning study from
 the saved plain reference. It requires that local parent model. Evaluation now
 also records settling entry time, wheel travel and angle/speed measurements.
+
+Current faster-settling plain policy: see `results/current_plain_policy.json` and
+`results/settling_study/20261113-160228/README.md`. It uses saved observation scaling
+and the base reward; evaluate.py loads these options automatically. The earlier
+reference is preserved for its slightly lower wheel travel. No extra observations
+were added without evidence that the existing state was missing needed information.
