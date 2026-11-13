@@ -7,8 +7,10 @@ def standing_reward(observation, elapsed_seconds, fell=False):
 
     # These are smooth reward scales, NOT the stricter pass/fail thresholds.
     angle_cost = (pitch_error / math.radians(5.0)) ** 2
-    wheel_cost = 0.25 * ((left_speed / 1.0) ** 2 + (right_speed / 1.0) ** 2) / 2
-    chassis_cost = 0.5 * ((vx / 0.05) ** 2 + (vy / 0.05) ** 2)
+    # Trial 1 stayed upright but rolled at about 0.18 rad/s. Make that costly.
+    # These scales remain twice the strict success limits to allow correction.
+    wheel_cost = 0.25 * ((left_speed / 0.10) ** 2 + (right_speed / 0.10) ** 2) / 2
+    chassis_cost = 0.5 * ((vx / 0.010) ** 2 + (vy / 0.010) ** 2)
 
     # Combining costs prevents a rolling robot from earning the perfect angle-only score.
     score = math.exp(-(angle_cost + wheel_cost + chassis_cost))

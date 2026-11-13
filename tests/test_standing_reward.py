@@ -21,6 +21,10 @@ class StandingRewardTest(unittest.TestCase):
             self.assertLess(reward, stationary)
         self.assertAlmostEqual(stationary, 0.01)
 
+    def test_trial_one_residual_rolling_is_not_near_maximum_reward(self):
+        _, terms = standing_reward([0, 0, -0.18, -0.18, 0.0058, 0], 0.004)
+        self.assertLess(terms["standing_score"], 0.5)
+
     def test_direction_symmetry_duration_and_fall(self):
         state = [0.02, 0, 1, -2, 0.02, -0.01]
         reward, _ = standing_reward(state, 0.01)
