@@ -2,6 +2,7 @@
 """Train PPO on the introductory stationary-balance environment."""
 
 import argparse
+import hashlib
 import json
 import shutil
 import sys
@@ -27,6 +28,7 @@ def main():
     parser.add_argument("--steps", type=int, default=200_000)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--log-window", type=int, default=20, help="Completed episodes in the rolling average")
+    parser.add_argument("--resume-run", type=Path, help="Fine-tune an existing run into a NEW run folder")
     args = parser.parse_args()
     if args.log_window < 1:
         parser.error("--log-window must be positive")
@@ -34,6 +36,20 @@ def main():
         parser.error("--steps must be positive")
     if not 0 <= args.seed < 2**32:
         parser.error("--seed must be between 0 and 4294967295")
+
+    parent_steps = 0
+    if args.resume_run:
+        parent = args.resume_run.resolve()
+        if not (parent / "final_model.zip").is_file():
+            parser.error("--resume-run must contain final_model.zip")
+        parent_settings = json.loads((parent / "settings.json").read_text(encoding="utf-8"))
+        parent_steps = parent_settings.get("cumulative_training_steps", parent_settings["actual_steps"])
+        # Reward changes are intentional during tuning; physics and observations must match.
+        for source in (ROOT / "src/rl/env.py", ROOT / "src/environments/balance_env.py",
+                       ROOT / "models/reference_robot.xml"):
+            saved = parent / "source_snapshot" / source.name
+            if not saved.exists() or saved.read_bytes() != source.read_bytes():
+                parser.error(f"Parent environment differs: {source.name}")
 
     # Each run gets its own folder. Earlier models and logs are kept.
     run_dir = ROOT / "runs" / "balance_ppo" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -76,6 +92,9 @@ def main():
         "control_dt_seconds": env.unwrapped.control_dt,
         "episode_seconds": episode_seconds,
         "ppo": ppo_settings,
+        "parent_run": str(parent) if args.resume_run else None,
+        "parent_training_steps": parent_steps,
+        "parent_model_sha256": hashlib.sha256((parent / "final_model.zip").read_bytes()).hexdigest() if args.resume_run else None,
     }
     (run_dir / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
     snapshot = run_dir / "source_snapshot"
@@ -92,7 +111,11 @@ def main():
 
     # The policy reads our six observations and chooses one shared wheel-torque action.
     # There is no PD or PID controller between PPO and the motors.
-    agent = PPO("MlpPolicy", env, seed=args.seed, device="cpu", verbose=1, **ppo_settings)
+    if args.resume_run:
+        # Keep the learned policy and optimizer. Count the new decisions separately.
+        agent = PPO.load(str(parent / "final_model.zip"), env=env, device="cpu", seed=args.seed)
+    else:
+        agent = PPO("MlpPolicy", env, seed=args.seed, device="cpu", verbose=1, **ppo_settings)
     agent.set_logger(configure(str(run_dir), ["stdout", "csv"]))
 
     # Checkpoints keep intermediate policies. The final policy isn't always the best.
@@ -114,6 +137,7 @@ def main():
     finally:
         agent.save(str(run_dir / "final_model"))
         settings["actual_steps"] = agent.num_timesteps
+        settings["cumulative_training_steps"] = parent_steps + agent.num_timesteps
         (run_dir / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
         env.close()
     print(f"Saved model: {run_dir / 'final_model.zip'}", flush=True)

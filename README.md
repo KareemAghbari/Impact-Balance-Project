@@ -105,3 +105,5 @@ per-episode raw measurements go to `episodes.monitor.csv`. SB3's optimizer table
 and `progress.csv` still update per rollout and use their own reward averaging.
 These live measurements include exploration during training. Use evaluate.py for
 separate deterministic held-out evaluation. The reward and physics are unchanged.
+
+Fine-tuning: pass `--resume-run "runs/balance_ppo/PARENT"` to train.py. It creates a new run, retains the parent policy/optimizer, and records parent plus cumulative training steps. Reward changes are allowed, but physics and observation sources must match. This is additional training, not a budget-matched from-scratch comparison. Trial 2 motion scales are 0.10 rad/s for wheels and 0.010 m/s for chassis speed.
