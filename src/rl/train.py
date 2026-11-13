@@ -1,3 +1,4 @@
+
 """Train PPO on the introductory stationary-balance environment."""
 
 import argparse
@@ -17,6 +18,7 @@ from stable_baselines3.common.monitor import Monitor
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from rl.env import BalanceEnv
+from rl.progress import EPISODE_METRICS, TrainingProgress
 
 
 def main():
@@ -24,7 +26,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steps", type=int, default=200_000)
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--log-window", type=int, default=20, help="Completed episodes in the rolling average")
     args = parser.parse_args()
+    if args.log_window < 1:
+        parser.error("--log-window must be positive")
     if args.steps < 1:
         parser.error("--steps must be positive")
     if not 0 <= args.seed < 2**32:
@@ -42,6 +47,7 @@ def main():
     env = Monitor(
         BalanceEnv(frame_skip=frame_skip, episode_seconds=episode_seconds),
         filename=str(run_dir / "episodes"),
+        info_keywords=EPISODE_METRICS,
     )
 
     # PPO collects a batch of experience, then updates the policy from that batch.
@@ -64,6 +70,7 @@ def main():
     # This lets us check what a run used after we start changing the reward.
     settings = {
         "requested_steps": args.steps,
+        "log_window_episodes": args.log_window,
         "seed": args.seed,
         "frame_skip": frame_skip,
         "control_dt_seconds": env.unwrapped.control_dt,
@@ -76,6 +83,7 @@ def main():
     for source in (
         Path(__file__),
         ROOT / "src/rl/env.py",
+        ROOT / "src/rl/progress.py",
         ROOT / "src/environments/balance_env.py",
         ROOT / "src/rl/reward.py",
         ROOT / "models/reference_robot.xml",
@@ -93,12 +101,14 @@ def main():
         save_path=str(run_dir / "checkpoints"),
         name_prefix="balance_ppo",
     )
+    progress = TrainingProgress(run_dir / "live_progress.csv", window=args.log_window)
     print(f"Run folder: {run_dir}", flush=True)
+    print(f"Live averages use up to {args.log_window} completed training episodes (with exploration).", flush=True)
     print("Training runs without a viewer. Press Ctrl+C to stop and save.", flush=True)
     try:
         # One training step is one policy decision, not one MuJoCo physics step.
         # PPO finishes whole rollouts, so the actual count can exceed --steps slightly.
-        agent.learn(total_timesteps=args.steps, callback=checkpoints)
+        agent.learn(total_timesteps=args.steps, callback=[checkpoints, progress])
     except KeyboardInterrupt:
         print("Stopped early. Saving the current policy.", flush=True)
     finally:

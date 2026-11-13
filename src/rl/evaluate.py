@@ -1,4 +1,3 @@
-"""Evaluate a saved PPO run and plot its stationary-balance measurements."""
 import argparse
 import csv
 import json
@@ -19,31 +18,8 @@ from rl.env import BalanceEnv
 from environments.balance_env import balance_pitch
 
 
-class EvaluationEnv(BalanceEnv):
-    # Measure the hold every physics step, including between PPO decisions.
-    def reset(self, **kwargs):
-        self.hold = 0.0
-        self.longest_hold = 0.0
-        return super().reset(**kwargs)
-
-    def _after_physics_step(self, observation):
-        floor = self.model.geom("floor").id
-        contacts = [{c.geom1, c.geom2} for c in self.data.contact]
-        grounded = all(
-            {floor, self.model.geom(name).id} in contacts
-            for name in ("wheel_geom", "second_wheel_geom")
-        )
-        # Check full tilt here so a robot leaning sideways cannot pass on pitch alone.
-        up = self.data.body("chassis_box").xmat.reshape(3, 3)[:, 2]
-        target_up = np.array([math.sin(balance_pitch), 0, math.cos(balance_pitch)])
-        tilt = math.acos(float(np.clip(up @ target_up, -1, 1)))
-        quiet = (
-            grounded and tilt <= math.radians(1)
-            and np.max(np.abs(observation[2:4])) < 0.05
-            and np.linalg.norm(observation[4:6]) < 0.005
-        )
-        self.hold = self.hold + float(self.model.opt.timestep) if quiet else 0.0
-        self.longest_hold = max(self.longest_hold, self.hold)
+# The shared environment records the same hold metrics during training and evaluation.
+EvaluationEnv = BalanceEnv
 
 
 def write_csv(path, rows):

@@ -45,10 +45,12 @@ class BalanceEnv(gym.Env):
         }
         self.elapsed_steps = 0
         self.needs_reset = True
+        self._clear_metrics()
 
     def reset(self, *, seed=None, options=None):
         # Gymnasium owns the reproducible random-number sequence.
         super().reset(seed=seed)
+        self._clear_metrics()
         mujoco.mj_resetData(self.model, self.data)
         offset = self.np_random.uniform(-math.radians(3), math.radians(3))
         start_pitch = balance_pitch + offset
@@ -95,15 +97,62 @@ class BalanceEnv(gym.Env):
         info["reward_terms"] = reward_terms
         return observation, reward, bool(terminated), bool(truncated), info
 
+    def _clear_metrics(self):
+        self.hold = 0.0
+        self.longest_hold = 0.0
+        self.peak_pitch_error = 0.0
+        self.pitch_squared_seconds = 0.0
+        self.speed_seconds = 0.0
+        self.wheel_speed_seconds = 0.0
+        self.limit_seconds = 0.0
+
     def _after_physics_step(self, observation):
-        pass
+        # Measure clean simulator state every 2 ms, not just when PPO acts.
+        dt = float(self.model.opt.timestep)
+        pitch_error = float(observation[0])
+        speed = float(np.linalg.norm(observation[4:6]))
+        self.peak_pitch_error = max(self.peak_pitch_error, abs(pitch_error))
+        self.pitch_squared_seconds += pitch_error ** 2 * dt
+        self.speed_seconds += speed * dt
+        self.wheel_speed_seconds += float(np.mean(np.abs(observation[2:4]))) * dt
+        if abs(float(self.data.actuator("wheel_motor").ctrl[0])) >= 0.20 - 1e-7:
+            self.limit_seconds += dt
+
+        floor = self.model.geom("floor").id
+        contacts = [{c.geom1, c.geom2} for c in self.data.contact]
+        grounded = all(
+            {floor, self.model.geom(name).id} in contacts
+            for name in ("wheel_geom", "second_wheel_geom")
+        )
+        # Full tilt prevents a sideways-leaning robot from passing on pitch alone.
+        up = self.data.body("chassis_box").xmat.reshape(3, 3)[:, 2]
+        target_up = np.array([math.sin(balance_pitch), 0, math.cos(balance_pitch)])
+        tilt = math.acos(float(np.clip(up @ target_up, -1, 1)))
+        quiet = (
+            grounded and self.fall_pair not in contacts
+            and tilt <= math.radians(1)
+            and np.max(np.abs(observation[2:4])) < 0.05
+            and speed < 0.005
+        )
+        self.hold = self.hold + dt if quiet else 0.0
+        self.longest_hold = max(self.longest_hold, self.hold)
 
     def _info(self, torque, fell):
+        duration = float(self.data.time)
+        # Reset info is reported at t=0, before any measurements have accumulated.
+        denominator = duration if duration > 0 else 1.0
         return {
             "sim_time": float(self.data.time),
             "torque_nm": torque,
             "chassis_contact": bool(fell),
             "reward_ready": True,
+            "longest_hold_s": self.longest_hold,
+            "is_success": self.longest_hold >= 10.0 - 1e-9 and not fell,
+            "peak_pitch_error_deg": math.degrees(self.peak_pitch_error),
+            "rms_pitch_error_deg": math.degrees(math.sqrt(self.pitch_squared_seconds / denominator)),
+            "mean_chassis_speed_m_s": self.speed_seconds / denominator,
+            "mean_wheel_speed_rad_s": self.wheel_speed_seconds / denominator,
+            "torque_limit_fraction": self.limit_seconds / denominator,
         }
 
 

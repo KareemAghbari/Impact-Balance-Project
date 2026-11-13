@@ -92,3 +92,16 @@ prove success.
 The old configurable training draft has been removed. The existing PD controller
 and completed diagnostic checks remain. PID comparison and projectiles will be added
 to this active pipeline in later work. Private reports remain outside Git tracking.
+
+### Live training progress
+
+The trainer prints a summary after each completed episode, with averages over the
+last 20 completed episodes. Change the window with `--log-window 50`.
+Before 20 episodes finish, the average uses only the available completed episodes.
+It reports reward, simulated episode duration, falls, 10-second-hold success,
+mean/best longest hold, RMS pitch error, mean chassis/wheel speed, and the fraction
+of simulated time at the torque limit. Metrics also go to `live_progress.csv`;
+per-episode raw measurements go to `episodes.monitor.csv`. SB3's optimizer tables
+and `progress.csv` still update per rollout and use their own reward averaging.
+These live measurements include exploration during training. Use evaluate.py for
+separate deterministic held-out evaluation. The reward and physics are unchanged.
