@@ -140,3 +140,31 @@ Current faster-settling plain policy: see `results/current_plain_policy.json` an
 and the base reward; evaluate.py loads these options automatically. The earlier
 reference is preserved for its slightly lower wheel travel. No extra observations
 were added without evidence that the existing state was missing needed information.
+
+## Main milestone: learning from scratch
+
+The main PPO experiment starts with random actor and critic weights. Warm-start
+studies above are development evidence and do not complete that goal.
+
+```powershell
+python .\src\rl\train.py --from-scratch --steps 500000 --seed 11 --normalize-observations --center-policy --reward-mode base --learning-rate 0.00003 --noise-start 0.01 --noise-end 0.0005 --eval-every 50000
+python .\src\rl\fresh_report.py
+```
+
+No parent policy is loaded. The initial policy and weight hash are saved for audit.
+The centered architecture remains an explicit zero-at-rest prior, not a pretrained
+controller. Scheduled action standard deviation reaches a small positive floor at
+80% of the requested budget; it changes between rollouts and stays fixed through
+their PPO updates. In this mode noise is scheduled rather than learned. This is
+not epsilon-greedy exploration and PPO clip_range is not an exploration parameter.
+
+Periodic deterministic development evaluations save periodic_evaluation.csv and
+best_model.zip. Best selection prioritizes stationary success and survival over
+reward. Select it for final evaluation with evaluate.py --model best; final_model.zip
+is also preserved. Exploration history is in exploration.csv and live episode
+updates show action_std. Fresh plots stay separate from fine-tuning plots.
+
+Seed 11 is the initial protocol test. Repeat the unchanged protocol with independent
+training seeds 22 and 33 if it learns. Report failed runs too. Fresh validation starts
+must be reserved until checkpoint selection; never treat evaluation-start seeds as
+independent training seeds. Model and raw run artifacts remain local.
