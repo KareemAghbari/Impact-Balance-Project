@@ -181,3 +181,18 @@ It uses raw observations. The resting constraint ramps from off to full strength
 between 40% and 60% of training; the learning rate decreases to 1e-6 over that
 interval. This is a continuous random-weight curriculum, not a loaded parent model.
 fresh_report.py plots these schedules as well as reward, exploration and success.
+
+For a continuous from-scratch reward curriculum with standard learned early
+exploration followed by late decay, use:
+
+```powershell
+python .\src\rl\train.py --from-scratch --steps 500000 --seed 1 --balance-curriculum --reward-warmup --learn-early-noise --reward-mode base --learning-rate 0.0003 --noise-start 0.049787068367863944 --noise-end 0.0005 --eval-every 50000
+```
+
+PPO learns variance during the first 40% of this run, so noise need not decrease
+monotonically at the start. It then decays from the learned value to the floor by
+80%. Reward and resting constraint tighten over 40%-60%, and the learning rate
+falls to 1e-6. This differs from forcing decreasing noise from the first rollout.
+No parent model is loaded in either case. Several early-decay protocols failed
+stationary acceptance; keep these outcomes in results/from_scratch instead of
+substituting the earlier successful warm-start results.
