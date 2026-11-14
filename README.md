@@ -168,3 +168,16 @@ Seed 11 is the initial protocol test. Repeat the unchanged protocol with indepen
 training seeds 22 and 33 if it learns. Report failed runs too. Fresh validation starts
 must be reserved until checkpoint selection; never treat evaluation-start seeds as
 independent training seeds. Model and raw run artifacts remain local.
+
+The fixed seed-11 centered MLP exploration-decay experiment did not pass stationary
+acceptance within 501760 decisions. Keep failed outcomes in the comparison.
+A separately labeled fresh curriculum experiment is available with:
+
+```powershell
+python .\src\rl\train.py --from-scratch --steps 500000 --seed 1 --balance-curriculum --reward-mode base --learning-rate 0.0003 --noise-start 0.05 --noise-end 0.0005 --eval-every 50000
+```
+
+It uses raw observations. The resting constraint ramps from off to full strength
+between 40% and 60% of training; the learning rate decreases to 1e-6 over that
+interval. This is a continuous random-weight curriculum, not a loaded parent model.
+fresh_report.py plots these schedules as well as reward, exploration and success.
