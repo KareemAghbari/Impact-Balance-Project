@@ -25,6 +25,7 @@ from rl.observation_options import TrainingOptions, SCALES, change_input_scales
 from rl.progress import EPISODE_METRICS, TrainingProgress
 from rl.curriculum import CurriculumPolicy, BalanceCurriculum
 from rl.stability import StableLearningRate
+from rl.reward_curriculum import RewardCurriculum, RewardCurriculumSchedule
 from rl.exploration import ScheduledExploration, PeriodicEvaluation, scheduled_std
 
 
@@ -49,7 +50,10 @@ def main():
     parser.add_argument("--balance-curriculum", action="store_true", help="Learn balance before gradually enforcing zero resting torque")
     parser.add_argument("--noise-aware-lr", action="store_true")
     parser.add_argument("--target-kl", type=float)
+    parser.add_argument("--reward-warmup", action="store_true", help="Start with broad motion scales before the stationary task")
     args = parser.parse_args()
+    if args.reward_warmup and (not args.balance_curriculum or args.noise_start is None or args.resume_run):
+        parser.error("--reward-warmup needs a fresh balance curriculum with a noise schedule")
     if args.noise_aware_lr and args.noise_start is None:
         parser.error("--noise-aware-lr requires a noise schedule")
     if args.target_kl is not None and not 0 < args.target_kl <= 1:
@@ -106,9 +110,12 @@ def main():
     inherited = parent_settings if args.resume_run else {}
     normalize = args.normalize_observations if args.normalize_observations is not None else inherited.get("normalize_observations", False)
     reward_mode = args.reward_mode or inherited.get("reward_mode", "base")
+    task=TrainingOptions(BalanceEnv(frame_skip=frame_skip,episode_seconds=episode_seconds),
+                         normalize=normalize,reward_mode=reward_mode)
+    if args.reward_warmup:
+        task=RewardCurriculum(task)
     env = Monitor(
-        TrainingOptions(BalanceEnv(frame_skip=frame_skip, episode_seconds=episode_seconds),
-                        normalize=normalize, reward_mode=reward_mode),
+        task,
         filename=str(run_dir / "episodes"),
         info_keywords=EPISODE_METRICS,
     )
@@ -143,6 +150,8 @@ def main():
     # This lets us check what a run used after we start changing the reward.
     settings = {
         "requested_steps": args.steps,
+        "reward_warmup": args.reward_warmup,
+        "reward_warmup_ramp": [0.6,0.8] if args.reward_warmup else None,
         "actor_architecture": "curriculum_mlp" if args.balance_curriculum else ("linear" if args.linear_actor else "mlp64x64"),
         "balance_curriculum": args.balance_curriculum,
         "rest_constraint_ramp": [0.4, 0.6] if args.balance_curriculum else None,
@@ -180,6 +189,7 @@ def main():
         ROOT / "src/rl/exploration.py",
         ROOT / "src/rl/curriculum.py",
         ROOT / "src/rl/stability.py",
+        ROOT / "src/rl/reward_curriculum.py",
         ROOT / "src/rl/policy.py",
         ROOT / "src/rl/observation_options.py",
         ROOT / "src/environments/balance_env.py",
@@ -233,12 +243,14 @@ def main():
     )
     progress = TrainingProgress(run_dir / "live_progress.csv", window=args.log_window)
     callbacks = [checkpoints]
-    if args.noise_start is not None:
+    if args.noise_start is not None and not args.reward_warmup:
         callbacks.append(ScheduledExploration(run_dir / "exploration.csv", args.steps, args.noise_start, args.noise_end))
-    if args.balance_curriculum:
+    if args.balance_curriculum and not args.reward_warmup:
         callbacks.append(BalanceCurriculum(args.steps, float(agent.learning_rate)))
-    if args.noise_aware_lr:
+    if args.noise_aware_lr and not args.reward_warmup:
         callbacks.append(StableLearningRate(float(agent.learning_rate), args.noise_start, args.noise_end, args.balance_curriculum))
+    if args.reward_warmup:
+        callbacks.append(RewardCurriculumSchedule(run_dir/"exploration.csv",args.steps,float(agent.learning_rate),args.noise_start,args.noise_end))
     callbacks.append(progress)
     if args.eval_every:
         evaluation_env = TrainingOptions(BalanceEnv(frame_skip=frame_skip, episode_seconds=episode_seconds),
