@@ -24,6 +24,7 @@ from rl.policy import EquilibriumPolicy
 from rl.observation_options import TrainingOptions, SCALES, change_input_scales
 from rl.progress import EPISODE_METRICS, TrainingProgress
 from rl.curriculum import CurriculumPolicy, BalanceCurriculum
+from rl.stability import StableLearningRate
 from rl.exploration import ScheduledExploration, PeriodicEvaluation, scheduled_std
 
 
@@ -46,7 +47,13 @@ def main():
     parser.add_argument("--eval-every", type=int, default=0)
     parser.add_argument("--linear-actor", action="store_true", help="Learn a linear action mean with a nonlinear critic")
     parser.add_argument("--balance-curriculum", action="store_true", help="Learn balance before gradually enforcing zero resting torque")
+    parser.add_argument("--noise-aware-lr", action="store_true")
+    parser.add_argument("--target-kl", type=float)
     args = parser.parse_args()
+    if args.noise_aware_lr and args.noise_start is None:
+        parser.error("--noise-aware-lr requires a noise schedule")
+    if args.target_kl is not None and not 0 < args.target_kl <= 1:
+        parser.error("--target-kl must be positive and at most 1")
     if args.balance_curriculum and (args.resume_run or args.linear_actor):
         parser.error("The balance curriculum is a fresh MLP experiment")
     if args.linear_actor and args.resume_run:
@@ -127,6 +134,8 @@ def main():
     if args.log_std is not None:
         ppo_settings["policy_kwargs"]["log_std_init"] = args.log_std
 
+    if args.target_kl is not None:
+        ppo_settings["target_kl"] = args.target_kl
     if args.noise_start is not None:
         ppo_settings["policy_kwargs"]["log_std_init"] = float(np.log(args.noise_start))
 
@@ -138,6 +147,8 @@ def main():
         "balance_curriculum": args.balance_curriculum,
         "rest_constraint_ramp": [0.4, 0.6] if args.balance_curriculum else None,
         "learning_rate_floor": 0.000001 if args.balance_curriculum else None,
+        "noise_aware_lr": args.noise_aware_lr,
+        "target_kl": args.target_kl,
         "training_mode": "from_scratch" if args.resume_run is None else "fine_tuning",
         "exploration_schedule": None if args.noise_start is None else dict(start=args.noise_start, end=args.noise_end, decay_fraction=0.8),
         "eval_every_steps": args.eval_every,
@@ -168,6 +179,7 @@ def main():
         ROOT / "src/rl/progress.py",
         ROOT / "src/rl/exploration.py",
         ROOT / "src/rl/curriculum.py",
+        ROOT / "src/rl/stability.py",
         ROOT / "src/rl/policy.py",
         ROOT / "src/rl/observation_options.py",
         ROOT / "src/environments/balance_env.py",
@@ -225,6 +237,8 @@ def main():
         callbacks.append(ScheduledExploration(run_dir / "exploration.csv", args.steps, args.noise_start, args.noise_end))
     if args.balance_curriculum:
         callbacks.append(BalanceCurriculum(args.steps, float(agent.learning_rate)))
+    if args.noise_aware_lr:
+        callbacks.append(StableLearningRate(float(agent.learning_rate), args.noise_start, args.noise_end, args.balance_curriculum))
     callbacks.append(progress)
     if args.eval_every:
         evaluation_env = TrainingOptions(BalanceEnv(frame_skip=frame_skip, episode_seconds=episode_seconds),
