@@ -12,6 +12,17 @@ from rl.policy import EquilibriumPolicy
 
 
 class EquilibriumPolicyTest(unittest.TestCase):
+    def test_linear_actor_can_learn_from_random_weights(self):
+        env = BalanceEnv()
+        agent = PPO(EquilibriumPolicy, env, seed=11, n_steps=8, batch_size=8, n_epochs=1,
+                    policy_kwargs=dict(net_arch=dict(pi=[], vf=[64, 64])))
+        initial = agent.policy.action_net.weight.detach().clone()
+        agent.learn(total_timesteps=16)
+        self.assertEqual(agent.policy.action_net.weight.numel(), 6)
+        self.assertFalse(np.array_equal(initial.numpy(), agent.policy.action_net.weight.detach().numpy()))
+        np.testing.assert_allclose(agent.predict(np.zeros(6, dtype=np.float32), deterministic=True)[0], 0, atol=1e-9)
+        env.close()
+
     def test_resting_mean_is_zero_and_survives_model_reload(self):
         env = BalanceEnv()
         agent = PPO(EquilibriumPolicy, env, seed=1, n_steps=8, batch_size=8)

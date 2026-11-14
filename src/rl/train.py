@@ -43,7 +43,10 @@ def main():
     parser.add_argument("--noise-start", type=float)
     parser.add_argument("--noise-end", type=float)
     parser.add_argument("--eval-every", type=int, default=0)
+    parser.add_argument("--linear-actor", action="store_true", help="Learn a linear action mean with a nonlinear critic")
     args = parser.parse_args()
+    if args.linear_actor and args.resume_run:
+        parser.error("--linear-actor is a fresh architecture experiment; do not load a parent")
     if args.from_scratch and args.resume_run:
         parser.error("--from-scratch cannot load a parent model")
     if (args.noise_start is None) != (args.noise_end is None):
@@ -110,7 +113,7 @@ def main():
         "gae_lambda": 0.95,
         "clip_range": 0.2,     # Limit how much PPO changes its policy at once.
         "policy_kwargs": {
-            "net_arch": {"pi": [64, 64], "vf": [64, 64]},
+            "net_arch": {"pi": [] if args.linear_actor else [64, 64], "vf": [64, 64]},
             "log_std_init": -3.0,  # Start with modest random action variation.
         },
     }
@@ -127,6 +130,7 @@ def main():
     # This lets us check what a run used after we start changing the reward.
     settings = {
         "requested_steps": args.steps,
+        "actor_architecture": "linear" if args.linear_actor else "mlp64x64",
         "training_mode": "from_scratch" if args.resume_run is None else "fine_tuning",
         "exploration_schedule": None if args.noise_start is None else dict(start=args.noise_start, end=args.noise_end, decay_fraction=0.8),
         "eval_every_steps": args.eval_every,
