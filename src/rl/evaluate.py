@@ -35,6 +35,7 @@ def main():
     parser.add_argument("--episodes", type=int, default=10)
     parser.add_argument("--seed", type=int, default=1000)
     parser.add_argument("--model", choices=("final", "best"), default="final")
+    parser.add_argument("--summary-only", action="store_true", help="Save metrics without full traces or per-trial plots")
     args = parser.parse_args()
     if args.episodes < 1 or not 0 <= args.seed <= 2**32 - args.episodes:
         parser.error("Use positive episodes and valid nonnegative 32-bit seeds")
@@ -73,7 +74,7 @@ def main():
                               reward_mode=settings.get("reward_mode", "base"))
     output = args.run / "evaluation" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     output.mkdir(parents=True)
-    (output / "evaluation_settings.json").write_text(json.dumps(dict(model=args.model, seed=args.seed, episodes=args.episodes), indent=2), encoding="utf-8")
+    (output / "evaluation_settings.json").write_text(json.dumps(dict(model=args.model, seed=args.seed, episodes=args.episodes, summary_only=args.summary_only), indent=2), encoding="utf-8")
     summaries, traces = [], []
     try:
         for seed in range(args.seed, args.seed + args.episodes):
@@ -93,7 +94,8 @@ def main():
                 previous_angles = angles
                 if settling_entry is None and env.unwrapped.hold >= 10 - 1e-9:
                     settling_entry = info["sim_time"] - env.unwrapped.hold
-                traces.append(dict(seed=seed, time_s=info["sim_time"],
+                if not args.summary_only:
+                    traces.append(dict(seed=seed, time_s=info["sim_time"],
                     pitch_error_deg=float(np.rad2deg(raw[0])),
                     left_rad_s=float(raw[2]), right_rad_s=float(raw[3]),
                     speed_m_s=float(np.linalg.norm(raw[4:6])), torque_nm=info["torque_nm"]))
@@ -110,6 +112,9 @@ def main():
     finally:
         env.close()
     write_csv(output / "summary.csv", summaries)
+    if args.summary_only:
+        print(f"Success: {sum(r['success'] for r in summaries)}/{len(summaries)} | Results: {output}")
+        return
     write_csv(output / "traces.csv", traces)
 
     # Plot the first trial. The CSV retains every trial for later comparisons.

@@ -2,6 +2,7 @@
 """Train PPO on the introductory stationary-balance environment."""
 
 import argparse
+import signal
 import hashlib
 import json
 import shutil
@@ -30,6 +31,8 @@ from rl.exploration import ScheduledExploration, PeriodicEvaluation, scheduled_s
 
 
 def main():
+    if hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, signal.default_int_handler)
     # Change these from the terminal without editing the script for every run.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steps", type=int, default=200_000)
