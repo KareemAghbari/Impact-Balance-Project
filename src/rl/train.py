@@ -23,6 +23,7 @@ from rl.env import BalanceEnv
 from rl.policy import EquilibriumPolicy
 from rl.observation_options import TrainingOptions, SCALES, change_input_scales
 from rl.progress import EPISODE_METRICS, TrainingProgress
+from rl.exploration import ScheduledExploration, PeriodicEvaluation, scheduled_std
 
 
 def main():
@@ -38,7 +39,22 @@ def main():
     parser.add_argument("--normalize-observations", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--reward-mode", choices=("base", "damped"))
     parser.add_argument("--reset-optimizer", action="store_true")
+    parser.add_argument("--from-scratch", action="store_true", help="Reject loading any parent model")
+    parser.add_argument("--noise-start", type=float)
+    parser.add_argument("--noise-end", type=float)
+    parser.add_argument("--eval-every", type=int, default=0)
     args = parser.parse_args()
+    if args.from_scratch and args.resume_run:
+        parser.error("--from-scratch cannot load a parent model")
+    if (args.noise_start is None) != (args.noise_end is None):
+        parser.error("Set both --noise-start and --noise-end")
+    if args.noise_start is not None:
+        try:
+            scheduled_std(0, args.steps, args.noise_start, args.noise_end)
+        except ValueError as error:
+            parser.error(str(error))
+    if args.eval_every < 0:
+        parser.error("--eval-every must be nonnegative")
     if args.learning_rate is not None and not 0 < args.learning_rate <= 1:
         parser.error("--learning-rate must be between 0 and 1")
     if args.log_std is not None and not -12 <= args.log_std <= 0:
@@ -104,10 +120,16 @@ def main():
     if args.log_std is not None:
         ppo_settings["policy_kwargs"]["log_std_init"] = args.log_std
 
+    if args.noise_start is not None:
+        ppo_settings["policy_kwargs"]["log_std_init"] = float(np.log(args.noise_start))
+
     # Save settings and the environment/reward sources alongside the model.
     # This lets us check what a run used after we start changing the reward.
     settings = {
         "requested_steps": args.steps,
+        "training_mode": "from_scratch" if args.resume_run is None else "fine_tuning",
+        "exploration_schedule": None if args.noise_start is None else dict(start=args.noise_start, end=args.noise_end, decay_fraction=0.8),
+        "eval_every_steps": args.eval_every,
         "log_window_episodes": args.log_window,
         "seed": args.seed,
         "training_options": True,
@@ -133,6 +155,7 @@ def main():
         Path(__file__),
         ROOT / "src/rl/env.py",
         ROOT / "src/rl/progress.py",
+        ROOT / "src/rl/exploration.py",
         ROOT / "src/rl/policy.py",
         ROOT / "src/rl/observation_options.py",
         ROOT / "src/environments/balance_env.py",
@@ -167,6 +190,10 @@ def main():
             settings["reset_optimizer"] = True
 
     # Record the settings actually loaded, including any inherited parent settings.
+    if args.resume_run is None:
+        agent.save(str(run_dir / "initial_model"))
+        weights = b"".join(value.detach().cpu().numpy().tobytes() for value in agent.policy.state_dict().values())
+        settings["initial_policy_weights_sha256"] = hashlib.sha256(weights).hexdigest()
     settings["effective_learning_rate"] = float(agent.learning_rate)
     settings["effective_initial_std"] = float(agent.policy.log_std.exp().detach().cpu().mean())
     settings["effective_rollout_steps"] = agent.n_steps
@@ -181,13 +208,22 @@ def main():
         name_prefix="balance_ppo",
     )
     progress = TrainingProgress(run_dir / "live_progress.csv", window=args.log_window)
+    callbacks = [checkpoints]
+    if args.noise_start is not None:
+        callbacks.append(ScheduledExploration(run_dir / "exploration.csv", args.steps, args.noise_start, args.noise_end))
+    callbacks.append(progress)
+    if args.eval_every:
+        evaluation_env = TrainingOptions(BalanceEnv(frame_skip=frame_skip, episode_seconds=episode_seconds),
+                                         normalize=normalize, reward_mode=reward_mode)
+        callbacks.append(PeriodicEvaluation(evaluation_env, run_dir, every=args.eval_every))
     print(f"Run folder: {run_dir}", flush=True)
+    print("Training mode:", settings["training_mode"], flush=True)
     print(f"Live averages use up to {args.log_window} completed training episodes (with exploration).", flush=True)
     print("Training runs without a viewer. Press Ctrl+C to stop and save.", flush=True)
     try:
         # One training step is one policy decision, not one MuJoCo physics step.
         # PPO finishes whole rollouts, so the actual count can exceed --steps slightly.
-        agent.learn(total_timesteps=args.steps, callback=[checkpoints, progress])
+        agent.learn(total_timesteps=args.steps, callback=callbacks)
     except KeyboardInterrupt:
         print("Stopped early. Saving the current policy.", flush=True)
     finally:

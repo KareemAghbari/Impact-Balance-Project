@@ -34,6 +34,7 @@ def main():
     parser.add_argument("--run", type=Path, required=True, help="Folder printed by train.py")
     parser.add_argument("--episodes", type=int, default=10)
     parser.add_argument("--seed", type=int, default=1000)
+    parser.add_argument("--model", choices=("final", "best"), default="final")
     args = parser.parse_args()
     if args.episodes < 1 or not 0 <= args.seed <= 2**32 - args.episodes:
         parser.error("Use positive episodes and valid nonnegative 32-bit seeds")
@@ -62,13 +63,14 @@ def main():
         if (snapshot / "observation_options.py").read_bytes() != (ROOT / "src/rl/observation_options.py").read_bytes():
             parser.error("Observation/reward wrapper differs from training snapshot")
 
-    agent = PPO.load(str(args.run / "final_model.zip"), device="cpu")
+    agent = PPO.load(str(args.run / f"{args.model}_model.zip"), device="cpu")
     env = EvaluationEnv(frame_skip=settings["frame_skip"], episode_seconds=settings["episode_seconds"])
     if settings.get("training_options"):
         env = TrainingOptions(env, normalize=settings.get("normalize_observations", False),
                               reward_mode=settings.get("reward_mode", "base"))
     output = args.run / "evaluation" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     output.mkdir(parents=True)
+    (output / "evaluation_settings.json").write_text(json.dumps(dict(model=args.model, seed=args.seed, episodes=args.episodes), indent=2), encoding="utf-8")
     summaries, traces = [], []
     try:
         for seed in range(args.seed, args.seed + args.episodes):
