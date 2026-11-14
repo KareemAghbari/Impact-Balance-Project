@@ -51,7 +51,10 @@ def main():
     parser.add_argument("--noise-aware-lr", action="store_true")
     parser.add_argument("--target-kl", type=float)
     parser.add_argument("--reward-warmup", action="store_true", help="Start with broad motion scales before the stationary task")
+    parser.add_argument("--learn-early-noise", action="store_true", help="Let PPO learn action noise during reward warmup, then decay it")
     args = parser.parse_args()
+    if args.learn_early_noise and not args.reward_warmup:
+        parser.error("--learn-early-noise requires --reward-warmup")
     if args.reward_warmup and (not args.balance_curriculum or args.noise_start is None or args.resume_run):
         parser.error("--reward-warmup needs a fresh balance curriculum with a noise schedule")
     if args.noise_aware_lr and args.noise_start is None:
@@ -151,6 +154,7 @@ def main():
     settings = {
         "requested_steps": args.steps,
         "reward_warmup": args.reward_warmup,
+        "learn_early_noise": args.learn_early_noise,
         "reward_warmup_ramp": [0.6,0.8] if args.reward_warmup else None,
         "actor_architecture": "curriculum_mlp" if args.balance_curriculum else ("linear" if args.linear_actor else "mlp64x64"),
         "balance_curriculum": args.balance_curriculum,
@@ -159,7 +163,7 @@ def main():
         "noise_aware_lr": args.noise_aware_lr or args.reward_warmup,
         "target_kl": args.target_kl,
         "training_mode": "from_scratch" if args.resume_run is None else "fine_tuning",
-        "exploration_schedule": None if args.noise_start is None else dict(start=args.noise_start, end=args.noise_end, decay_fraction=0.9 if args.reward_warmup else 0.8, warmup_piecewise=args.reward_warmup),
+        "exploration_schedule": None if args.noise_start is None else dict(start=args.noise_start, end=args.noise_end, decay_fraction=0.9 if args.reward_warmup else 0.8, warmup_piecewise=args.reward_warmup, learned_until_fraction=0.6 if args.learn_early_noise else None),
         "eval_every_steps": args.eval_every,
         "log_window_episodes": args.log_window,
         "seed": args.seed,
@@ -250,7 +254,7 @@ def main():
     if args.noise_aware_lr and not args.reward_warmup:
         callbacks.append(StableLearningRate(float(agent.learning_rate), args.noise_start, args.noise_end, args.balance_curriculum))
     if args.reward_warmup:
-        callbacks.append(RewardCurriculumSchedule(run_dir/"exploration.csv",args.steps,float(agent.learning_rate),args.noise_start,args.noise_end))
+        callbacks.append(RewardCurriculumSchedule(run_dir/"exploration.csv",args.steps,float(agent.learning_rate),args.noise_start,args.noise_end,args.learn_early_noise))
     callbacks.append(progress)
     if args.eval_every:
         evaluation_env = TrainingOptions(BalanceEnv(frame_skip=frame_skip, episode_seconds=episode_seconds),

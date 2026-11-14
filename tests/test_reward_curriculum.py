@@ -1,14 +1,33 @@
 import sys
 import unittest
+import tempfile
+import csv
+from stable_baselines3 import PPO
 from pathlib import Path
 import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
 from rl.env import BalanceEnv
-from rl.reward_curriculum import RewardCurriculum,phase,noise_at,learning_rate_at
+from rl.reward_curriculum import RewardCurriculum,RewardCurriculumSchedule,phase,noise_at,learning_rate_at
+from rl.curriculum import CurriculumPolicy
 
 
 class RewardCurriculumTest(unittest.TestCase):
+    def test_variance_is_learned_first_then_frozen_for_decay(self):
+        with tempfile.TemporaryDirectory() as directory:
+            env=RewardCurriculum(BalanceEnv(frame_skip=1,episode_seconds=.008))
+            agent=PPO(CurriculumPolicy,env,seed=1,n_steps=8,batch_size=8,n_epochs=1)
+            path=Path(directory)/"noise.csv"
+            callback=RewardCurriculumSchedule(path,24,.0003,.05,.0005,learn_early=True)
+            agent.learn(total_timesteps=24,callback=callback)
+            with path.open() as stream:
+                rows=list(csv.DictReader(stream))
+            self.assertEqual([r["noise_learned"] for r in rows],["True","True","False"])
+            self.assertFalse(agent.policy.log_std.requires_grad)
+            self.assertEqual(agent.target_kl,.02)
+            self.assertIsNotNone(callback.decay_start_std)
+            env.close()
+
     def test_noise_and_phase_endpoints(self):
         self.assertEqual(phase(50,100),0)
         self.assertAlmostEqual(phase(70,100),.5)
