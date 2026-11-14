@@ -55,7 +55,10 @@ def main():
     parser.add_argument("--target-kl", type=float)
     parser.add_argument("--reward-warmup", action="store_true", help="Start with broad motion scales before the stationary task")
     parser.add_argument("--learn-early-noise", action="store_true", help="Let PPO learn action noise during reward warmup, then decay it")
+    parser.add_argument("--actor-output-gain", type=float, default=0.01, help="Scale the fresh actor output weights")
     args = parser.parse_args()
+    if not 0 < args.actor_output_gain <= 0.1 or (args.resume_run and args.actor_output_gain != 0.01):
+        parser.error("Actor output gain must be in (0,0.1] and is only changed for fresh models")
     if args.learn_early_noise and not args.reward_warmup:
         parser.error("--learn-early-noise requires --reward-warmup")
     if args.reward_warmup and (not args.balance_curriculum or args.noise_start is None or args.resume_run):
@@ -157,6 +160,7 @@ def main():
     settings = {
         "requested_steps": args.steps,
         "reward_warmup": args.reward_warmup,
+        "actor_output_gain": args.actor_output_gain,
         "learn_early_noise": args.learn_early_noise,
         "reward_warmup_ramp": ([0.4,0.6] if args.learn_early_noise else [0.6,0.8]) if args.reward_warmup else None,
         "actor_architecture": "curriculum_mlp" if args.balance_curriculum else ("linear" if args.linear_actor else "mlp64x64"),
@@ -220,6 +224,9 @@ def main():
                 agent.policy.log_std.fill_(args.log_std)
     else:
         agent = PPO(CurriculumPolicy if args.balance_curriculum else (EquilibriumPolicy if args.center_policy else "MlpPolicy"), env, seed=args.seed, device="cpu", verbose=1, **ppo_settings)
+    if not args.resume_run and args.actor_output_gain != 0.01:
+        with torch.no_grad():
+            agent.policy.action_net.weight.mul_(args.actor_output_gain / 0.01)
     if args.resume_run:
         old_scales = np.array(inherited.get("observation_scales", np.ones(6)))
         new_scales = SCALES if normalize else np.ones(6)

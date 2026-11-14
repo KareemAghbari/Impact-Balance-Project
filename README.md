@@ -196,3 +196,17 @@ falls to 1e-6. This differs from forcing decreasing noise from the first rollout
 No parent model is loaded in either case. Several early-decay protocols failed
 stationary acceptance; keep these outcomes in results/from_scratch instead of
 substituting the earlier successful warm-start results.
+
+### Bounded overnight study
+
+`src/rl/overnight.py` runs fresh PPO experiments until the configured deadline,
+keeps failed trials, compares independent training seeds, and evaluates a frozen
+candidate on unseen starts. It writes public technical results under
+`results/overnight-2026-11-13` and a private report at
+`docs/overnight-report-2026-11-14.md`. Robot physics and acceptance conditions stay
+fixed. The personal `watch_runs.py` remains local and ignored.
+
+Progress appears in `runs/optimization-live.log`. Creating the empty file
+`runs/overnight-2026-11-13/STOP` stops the study and its own training workers.
+The runner temporarily prevents idle sleep while active; shutdown or manual
+sleep still interrupts it. Thirty automated checks passed before launch.
