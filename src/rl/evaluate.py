@@ -59,6 +59,9 @@ def main():
         if (snapshot / "policy.py").read_bytes() != policy_source.read_bytes():
             parser.error("Policy source differs from training snapshot")
 
+    if settings.get("balance_curriculum") and (snapshot / "curriculum.py").read_bytes() != (ROOT / "src/rl/curriculum.py").read_bytes():
+        parser.error("Curriculum policy source differs from training snapshot")
+
     if settings.get("training_options"):
         if (snapshot / "observation_options.py").read_bytes() != (ROOT / "src/rl/observation_options.py").read_bytes():
             parser.error("Observation/reward wrapper differs from training snapshot")

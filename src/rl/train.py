@@ -23,6 +23,7 @@ from rl.env import BalanceEnv
 from rl.policy import EquilibriumPolicy
 from rl.observation_options import TrainingOptions, SCALES, change_input_scales
 from rl.progress import EPISODE_METRICS, TrainingProgress
+from rl.curriculum import CurriculumPolicy, BalanceCurriculum
 from rl.exploration import ScheduledExploration, PeriodicEvaluation, scheduled_std
 
 
@@ -44,7 +45,10 @@ def main():
     parser.add_argument("--noise-end", type=float)
     parser.add_argument("--eval-every", type=int, default=0)
     parser.add_argument("--linear-actor", action="store_true", help="Learn a linear action mean with a nonlinear critic")
+    parser.add_argument("--balance-curriculum", action="store_true", help="Learn balance before gradually enforcing zero resting torque")
     args = parser.parse_args()
+    if args.balance_curriculum and (args.resume_run or args.linear_actor):
+        parser.error("The balance curriculum is a fresh MLP experiment")
     if args.linear_actor and args.resume_run:
         parser.error("--linear-actor is a fresh architecture experiment; do not load a parent")
     if args.from_scratch and args.resume_run:
@@ -130,7 +134,10 @@ def main():
     # This lets us check what a run used after we start changing the reward.
     settings = {
         "requested_steps": args.steps,
-        "actor_architecture": "linear" if args.linear_actor else "mlp64x64",
+        "actor_architecture": "curriculum_mlp" if args.balance_curriculum else ("linear" if args.linear_actor else "mlp64x64"),
+        "balance_curriculum": args.balance_curriculum,
+        "rest_constraint_ramp": [0.4, 0.6] if args.balance_curriculum else None,
+        "learning_rate_floor": 0.000001 if args.balance_curriculum else None,
         "training_mode": "from_scratch" if args.resume_run is None else "fine_tuning",
         "exploration_schedule": None if args.noise_start is None else dict(start=args.noise_start, end=args.noise_end, decay_fraction=0.8),
         "eval_every_steps": args.eval_every,
@@ -160,6 +167,7 @@ def main():
         ROOT / "src/rl/env.py",
         ROOT / "src/rl/progress.py",
         ROOT / "src/rl/exploration.py",
+        ROOT / "src/rl/curriculum.py",
         ROOT / "src/rl/policy.py",
         ROOT / "src/rl/observation_options.py",
         ROOT / "src/environments/balance_env.py",
@@ -181,7 +189,7 @@ def main():
             with torch.no_grad():
                 agent.policy.log_std.fill_(args.log_std)
     else:
-        agent = PPO(EquilibriumPolicy if args.center_policy else "MlpPolicy", env, seed=args.seed, device="cpu", verbose=1, **ppo_settings)
+        agent = PPO(CurriculumPolicy if args.balance_curriculum else (EquilibriumPolicy if args.center_policy else "MlpPolicy"), env, seed=args.seed, device="cpu", verbose=1, **ppo_settings)
     if args.resume_run:
         old_scales = np.array(inherited.get("observation_scales", np.ones(6)))
         new_scales = SCALES if normalize else np.ones(6)
@@ -215,6 +223,8 @@ def main():
     callbacks = [checkpoints]
     if args.noise_start is not None:
         callbacks.append(ScheduledExploration(run_dir / "exploration.csv", args.steps, args.noise_start, args.noise_end))
+    if args.balance_curriculum:
+        callbacks.append(BalanceCurriculum(args.steps, float(agent.learning_rate)))
     callbacks.append(progress)
     if args.eval_every:
         evaluation_env = TrainingOptions(BalanceEnv(frame_skip=frame_skip, episode_seconds=episode_seconds),
