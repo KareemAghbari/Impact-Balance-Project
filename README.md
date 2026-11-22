@@ -210,3 +210,38 @@ Progress appears in `runs/optimization-live.log`. Creating the empty file
 `runs/overnight-2026-11-13/STOP` stops the study and its own training workers.
 The runner temporarily prevents idle sleep while active; shutdown or manual
 sleep still interrupts it. Thirty automated checks passed before launch.
+
+### Parallel collection experiment - 2026-11-22
+
+The trainer now accepts `--n-envs` (default 1) and `--rollout-steps`
+(default 2048 per environment). Multiple environments use separate CPU processes
+and feed one shared policy. Each worker has its own simulation state, reset seed
+and episode log. Live progress combines completed episodes across workers.
+
+For the first four-worker development run, use training seed 33:
+
+```powershell
+python .\src\rl\train.py --from-scratch --n-envs 4 --rollout-steps 2048 --steps 491520 --seed 33 --balance-curriculum --reward-warmup --reward-mode base --learning-rate 0.0003 --noise-start 0.05 --noise-end 0.0005 --eval-every 50000 --target-kl 0.02
+```
+
+This collects 8192 experiences per rollout. The budget is combined across workers,
+not per worker, and ends after 60 rollouts. A new single-environment control with
+`--n-envs 1` and otherwise identical options uses the same 491520 experiences
+in 240 rollouts. Historical 501760-step results provide context, not an exactly
+matched control. Repeat both configurations with seeds 1, 22 and 33 before drawing
+conclusions about reliability. Keep final and best development checkpoints separate;
+evaluate both consistently and reserve unused starting seeds for final validation.
+
+Reward, physics, network size, minibatch size, training epochs and update clipping
+are unchanged. Early stopping is disabled for this comparison. Changing environment
+count also changes rollout size and update frequency; this tests that combined setup,
+not the isolated effect of multiprocessing. Keep rollout-steps at 512 with four
+workers in a later experiment to isolate collection at the old 2048-sample size.
+
+Settings record worker count, backend, samples per rollout and effective values.
+Checkpoints count combined experiences; worker logs are episodes-0.monitor.csv through
+episodes-3.monitor.csv. Curriculum settings are sent to every worker, while evaluation
+still uses one separate environment. Thirty-two checks passed, including real Windows
+worker spawning, repeatable independent resets, synchronized curriculum, combined
+progress logging and policy save/load. Only short automated checks have run; the
+full development experiment is to be launched by the user.

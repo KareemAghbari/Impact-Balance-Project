@@ -12,7 +12,6 @@ import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import CheckpointCallback
 from stable_baselines3.common.logger import configure
-from stable_baselines3.common.monitor import Monitor
 
 # Find src from this file's location, so imports don't depend on the terminal folder.
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,7 +19,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from rl.env import BalanceEnv
 from rl.policy import EquilibriumPolicy
 from rl.observation_options import TrainingOptions, SCALES, change_input_scales
-from rl.progress import EPISODE_METRICS, TrainingProgress
+from rl.progress import TrainingProgress
+from rl.parallel import make_training_env
 from rl.curriculum import CurriculumPolicy, BalanceCurriculum
 from rl.stability import StableLearningRate
 from rl.reward_curriculum import RewardCurriculum, RewardCurriculumSchedule
@@ -34,6 +34,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steps", type=int, default=200_000)
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--n-envs", type=int, default=1, help="Simulation workers sharing one policy")
+    parser.add_argument("--rollout-steps", type=int, default=2048, help="Steps collected per environment before an update")
     parser.add_argument("--log-window", type=int, default=20, help="Completed episodes in the rolling average")
     parser.add_argument("--resume-run", type=Path, help="Fine-tune an existing run into a NEW run folder")
     parser.add_argument("--learning-rate", type=float, help="Override the optimizer learning rate")
@@ -54,6 +56,12 @@ def main():
     parser.add_argument("--learn-early-noise", action="store_true", help="Let PPO learn action noise during reward warmup, then decay it")
     parser.add_argument("--actor-output-gain", type=float, default=0.01, help="Scale the fresh actor output weights")
     args = parser.parse_args()
+    if args.n_envs < 1 or args.rollout_steps < 1:
+        parser.error("Environment count and rollout steps must be positive")
+    if args.n_envs * args.rollout_steps < 64 or (args.n_envs * args.rollout_steps) % 64:
+        parser.error("Combined rollout must be a positive multiple of the 64-sample minibatch")
+    if args.resume_run and (args.n_envs != 1 or args.rollout_steps != 2048):
+        parser.error("Parallel and rollout comparisons must start from fresh weights")
     if not 0 < args.actor_output_gain <= 0.1 or (args.resume_run and args.actor_output_gain != 0.01):
         parser.error("Actor output gain must be in (0,0.1] and is only changed for fresh models")
     if args.learn_early_noise and not args.reward_warmup:
@@ -116,21 +124,17 @@ def main():
     inherited = parent_settings if args.resume_run else {}
     normalize = args.normalize_observations if args.normalize_observations is not None else inherited.get("normalize_observations", False)
     reward_mode = args.reward_mode or inherited.get("reward_mode", "base")
-    task=TrainingOptions(BalanceEnv(frame_skip=frame_skip,episode_seconds=episode_seconds),
-                         normalize=normalize,reward_mode=reward_mode)
-    if args.reward_warmup:
-        task=RewardCurriculum(task)
-    env = Monitor(
-        task,
-        filename=str(run_dir / "episodes"),
-        info_keywords=EPISODE_METRICS,
+    env = make_training_env(
+        run_dir, n_envs=args.n_envs, frame_skip=frame_skip,
+        episode_seconds=episode_seconds, normalize=normalize,
+        reward_mode=reward_mode, reward_warmup=args.reward_warmup,
     )
 
     # PPO collects a batch of experience, then updates the policy from that batch.
 
     ppo_settings = {
         "learning_rate": 3e-4,
-        "n_steps": 2048,       # Environment decisions collected before each update.
+        "n_steps": args.rollout_steps,  # Steps per environment before each update.
         "batch_size": 64,      # Samples used in each small training batch.
         "n_epochs": 10,        # Passes through the collected experience.
         "gamma": 0.998,        # Keep future rewards relevant at a 4 ms interval.
@@ -156,6 +160,11 @@ def main():
 
     settings = {
         "requested_steps": args.steps,
+        "n_envs": args.n_envs,
+        "rollout_steps_per_env": args.rollout_steps,
+        "rollout_samples": args.n_envs * args.rollout_steps,
+        "vector_backend": "subprocess" if args.n_envs > 1 else "dummy",
+        "early_stopping": False,
         "reward_warmup": args.reward_warmup,
         "actor_output_gain": args.actor_output_gain,
         "learn_early_noise": args.learn_early_noise,
@@ -178,7 +187,7 @@ def main():
         "reward_mode": reward_mode,
         "reset_optimizer": args.reset_optimizer,
         "frame_skip": frame_skip,
-        "control_dt_seconds": env.unwrapped.control_dt,
+        "control_dt_seconds": env.get_attr("control_dt")[0],
         "episode_seconds": episode_seconds,
         "ppo": ppo_settings,
         "parent_run": str(parent) if args.resume_run else None,
@@ -195,6 +204,7 @@ def main():
         Path(__file__),
         ROOT / "src/rl/env.py",
         ROOT / "src/rl/progress.py",
+        ROOT / "src/rl/parallel.py",
         ROOT / "src/rl/exploration.py",
         ROOT / "src/rl/curriculum.py",
         ROOT / "src/rl/stability.py",
@@ -244,12 +254,14 @@ def main():
     settings["effective_initial_std"] = float(agent.policy.log_std.exp().detach().cpu().mean())
     settings["effective_rollout_steps"] = agent.n_steps
     settings["effective_batch_size"] = agent.batch_size
+    settings["effective_n_envs"] = agent.n_envs
+    settings["effective_rollout_samples"] = agent.n_steps * agent.n_envs
     (run_dir / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
     agent.set_logger(configure(str(run_dir), ["stdout", "csv"]))
 
     # Checkpoints keep intermediate policies. The final policy isn't always the best.
     checkpoints = CheckpointCallback(
-        save_freq=25_000,
+        save_freq=max(1, (25_000 + args.n_envs - 1) // args.n_envs),
         save_path=str(run_dir / "checkpoints"),
         name_prefix="balance_ppo",
     )
@@ -270,6 +282,8 @@ def main():
         callbacks.append(PeriodicEvaluation(evaluation_env, run_dir, every=args.eval_every))
     print(f"Run folder: {run_dir}", flush=True)
     print("Training mode:", settings["training_mode"], flush=True)
+    print(f"Shared policy: {agent.n_envs} environments x {agent.n_steps} steps = "
+          f"{agent.n_envs * agent.n_steps:,} experiences per rollout.", flush=True)
     print(f"Live averages use up to {args.log_window} completed training episodes (with exploration).", flush=True)
     print("Training runs without a viewer. Press Ctrl+C to stop and save.", flush=True)
     try:
