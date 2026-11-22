@@ -1,4 +1,4 @@
-"""Optional observation scaling and pitch-rate reward penalty."""
+# Optional observation scaling and pitch-rate reward penalty.
 import gymnasium as gym
 import numpy as np
 import torch

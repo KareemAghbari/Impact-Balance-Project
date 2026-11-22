@@ -1,4 +1,4 @@
-"""Gradually apply the resting constraint after initial balance learning."""
+# Gradually apply the resting constraint after initial balance learning.
 from functools import partial
 
 import torch

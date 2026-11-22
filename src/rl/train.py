@@ -1,6 +1,3 @@
-
-"""Train PPO on the introductory stationary-balance environment."""
-
 import argparse
 import signal
 import hashlib
@@ -33,7 +30,7 @@ from rl.exploration import ScheduledExploration, PeriodicEvaluation, scheduled_s
 def main():
     if hasattr(signal, "SIGBREAK"):
         signal.signal(signal.SIGBREAK, signal.default_int_handler)
-    # Change these from the terminal without editing the script for every run.
+    # Read training settings from command-line options.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steps", type=int, default=200_000)
     parser.add_argument("--seed", type=int, default=1)
@@ -112,7 +109,7 @@ def main():
     run_dir.mkdir(parents=True, exist_ok=False)
 
     # One action lasts two 2 ms physics steps: a 4 ms control interval (250 Hz).
-    # This is our starting setting, not a claim that it is the best one for PPO.
+
     frame_skip = 2
     episode_seconds = 20.0
     torch.set_num_threads(1)  # A small network doesn't need lots of CPU threads.
@@ -130,7 +127,7 @@ def main():
     )
 
     # PPO collects a batch of experience, then updates the policy from that batch.
-    # These settings are a starting point. We'll tune them after looking at results.
+
     ppo_settings = {
         "learning_rate": 3e-4,
         "n_steps": 2048,       # Environment decisions collected before each update.
@@ -155,8 +152,8 @@ def main():
     if args.noise_start is not None:
         ppo_settings["policy_kwargs"]["log_std_init"] = float(np.log(args.noise_start))
 
-    # Save settings and the environment/reward sources alongside the model.
-    # This lets us check what a run used after we start changing the reward.
+    # Save settings and source files with the model.
+
     settings = {
         "requested_steps": args.steps,
         "reward_warmup": args.reward_warmup,
@@ -210,8 +207,8 @@ def main():
     ):
         shutil.copy2(source, snapshot / source.name)
 
-    # The policy reads our six observations and chooses one shared wheel-torque action.
-    # There is no PD or PID controller between PPO and the motors.
+    # Map six observations to one shared wheel-torque action.
+    # Apply PPO torque directly to both motors.
     if args.resume_run:
         # Keep the learned policy and optimizer. Count the new decisions separately.
         overrides = {"learning_rate": args.learning_rate} if args.learning_rate is not None else {}
@@ -290,6 +287,6 @@ def main():
     print(f"Saved model: {run_dir / 'final_model.zip'}", flush=True)
 
 
-# Importing this file won't start training. Running it directly will.
+
 if __name__ == "__main__":
     main()

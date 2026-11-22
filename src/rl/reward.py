@@ -5,9 +5,9 @@ def standing_reward(observation, elapsed_seconds, fell=False):
     # Observations: angle error (rad), pitch rate, two wheel speeds (rad/s), vx, vy (m/s).
     pitch_error, _, left_speed, right_speed, vx, vy = map(float, observation)
 
-    # These are smooth reward scales, NOT the stricter pass/fail thresholds.
+    # Reward scales differ from the stricter success thresholds.
     angle_cost = (pitch_error / math.radians(5.0)) ** 2
-    # Trial 1 stayed upright but rolled at about 0.18 rad/s. Make that costly.
+    # Penalize the rolling observed in the first trial.
     # These scales remain twice the strict success limits to allow correction.
     wheel_cost = 0.25 * ((left_speed / 0.10) ** 2 + (right_speed / 0.10) ** 2) / 2
     chassis_cost = 0.5 * ((vx / 0.010) ** 2 + (vy / 0.010) ** 2)

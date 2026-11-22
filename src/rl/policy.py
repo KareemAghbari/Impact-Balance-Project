@@ -1,4 +1,4 @@
-"""PPO policy with zero mean torque at the known stationary balance state."""
+# PPO policy with zero mean torque at the known stationary balance state.
 import torch
 from stable_baselines3.common.distributions import DiagGaussianDistribution
 from stable_baselines3.common.policies import ActorCriticPolicy
@@ -16,5 +16,5 @@ class EquilibriumPolicy(ActorCriticPolicy):
         resting_latent = self.mlp_extractor.forward_actor(features)
         resting_action = self.action_net(resting_latent)
 
-        # Remove the resting offset. PPO still learns all corrective feedback.
+        # Subtract mean torque at the resting state.
         return self.action_dist.proba_distribution(mean_action - resting_action, self.log_std)

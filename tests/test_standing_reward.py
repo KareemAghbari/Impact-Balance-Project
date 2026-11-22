@@ -1,4 +1,4 @@
-"""Compare reward preferences without training or running a robot rollout."""
+# Compare reward preferences without training or running a robot rollout.
 import math
 import sys
 import unittest

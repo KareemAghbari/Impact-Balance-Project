@@ -18,7 +18,7 @@ from rl.observation_options import TrainingOptions
 from environments.balance_env import read_observation
 
 
-# The shared environment records the same hold metrics during training and evaluation.
+# Use the same hold measurements as training.
 EvaluationEnv = BalanceEnv
 
 
@@ -41,7 +41,7 @@ def main():
         parser.error("Use positive episodes and valid nonnegative 32-bit seeds")
     settings = json.loads((args.run / "settings.json").read_text(encoding="utf-8"))
 
-    # Refuse to compare a trained model against a silently changed environment.
+    # Check that model and environment sources match.
     snapshot = args.run / "source_snapshot"
     for current, old_name in (
         (ROOT / "src/rl/env.py", "gym_balance_env.py"),

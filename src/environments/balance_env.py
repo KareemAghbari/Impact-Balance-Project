@@ -5,7 +5,7 @@ import mujoco
 import numpy as np
 
 
-scene = Path(__file__).resolve().parents[2] / "models" / "reference_robot.xml" #Create
+scene = Path(__file__).resolve().parents[2] / "models" / "reference_robot.xml"
 model = mujoco.MjModel.from_xml_path(str(scene))
 
 # The calculated stationary balance pose, in radians.
@@ -13,8 +13,8 @@ balance_pitch = -math.atan2(0.00155, 0.031)
 
 
 def reset_robot(seed=None):
-    rng = np.random.default_rng(seed) #Choose a random seed for reproducibility.
-    data = mujoco.MjData(model) #Create a new simulation data object.
+    rng = np.random.default_rng(seed) # Use the seed to repeat the same starting state.
+    data = mujoco.MjData(model) # Create a separate simulation state.
 
     # Choose a starting lean within ±3° of the balance pose.
     offset = rng.uniform(-math.radians(3), math.radians(3))
@@ -25,29 +25,29 @@ def reset_robot(seed=None):
     data.joint("chassis_base").qpos[3:7] = [
         math.cos(half_angle), 0.0, math.sin(half_angle), 0.0
     ]
-    mujoco.mj_forward(model, data) #Refreshes the simulation state after modifying the joint position.
+    mujoco.mj_forward(model, data) # Update positions after changing the starting pose.
 
     return data, start_pitch
 
-def read_observation(data): #This function reads tehe robots current state and returns an observation vector containing the pitch error, lateral velocity, wheel velocities, and linear velocities in the X and Y directions.
+def read_observation(data): # Read pitch error, pitch rate, wheel speeds and chassis velocity.
     # Read the chassis's current pitch from its up direction.
     orientation = data.body("chassis_box").xmat.reshape(3, 3)
     up_x, _, up_z = orientation[:, 2]
-    pitch = math.atan2(up_x, up_z) #This is to calculate the pitch angle of the robot based on its orientation matrix.
+    pitch = math.atan2(up_x, up_z)
 
     # MuJoCo returns [angular X, Y, Z, linear X, Y, Z].
     # The final 0 requests velocities expressed in world coordinates.
     velocity = np.zeros(6)
     mujoco.mj_objectVelocity(
-        model, #Use robots physical desciption
-        data, #Inspect current simulation state data
-        mujoco.mjtObj.mjOBJ_BODY, #Specify the type of object we want to measure velocity for (a body)
-        model.body("chassis_box").id, #Specifies which "body" we want to measure
+        model,
+        data,
+        mujoco.mjtObj.mjOBJ_BODY, # Read body velocity.
+        model.body("chassis_box").id, # Measure the chassis.
         velocity,
         0,
     )
 
-    # Return all 6 observations as one vector
+    # Keep the observation order consistent with the environment.
     return np.array(
         [
             pitch - balance_pitch, # Pitch error

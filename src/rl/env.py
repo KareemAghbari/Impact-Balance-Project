@@ -9,7 +9,7 @@ import gymnasium as gym
 import mujoco
 import numpy as np
 
-from environments.balance_env import apply_torque, balance_pitch, model, read_observation #Import actions and balance pitch from balance_env.py to use in the BalanceEnv class.
+from environments.balance_env import apply_torque, balance_pitch, model, read_observation
 
 
 from rl.reward import standing_reward
@@ -22,7 +22,7 @@ class BalanceEnv(gym.Env):
     def __init__(self, frame_skip=5, episode_seconds=20.0):
         super().__init__()
 
-        #This makes sure that you can only have positive integers for the number of physics steps per policy decision and that the episode duration is a positive finite number.
+        # Require a positive step count and a finite, positive duration.
         if not isinstance(frame_skip, int) or frame_skip < 1:
             raise ValueError("frame_skip must be a positive integer")
         if not math.isfinite(episode_seconds) or episode_seconds <= 0:
@@ -31,7 +31,7 @@ class BalanceEnv(gym.Env):
         # The physics model is shared read-only; each environment owns its state.
         self.model = model
         self.data = mujoco.MjData(self.model)
-        self.frame_skip = frame_skip #Number of steps per action
+        self.frame_skip = frame_skip # Physics steps per action.
         self.control_dt = float(self.model.opt.timestep) * frame_skip
         self.max_steps = math.ceil(episode_seconds / self.control_dt)
 
@@ -89,7 +89,7 @@ class BalanceEnv(gym.Env):
         truncated = self.elapsed_steps >= self.max_steps
         self.needs_reset = bool(terminated or truncated)
 
-        # This initial reward teaches angle correction AND slowing down.
+        # Reward balance and low wheel and chassis speeds.
         reward, reward_terms = standing_reward(
             observation, float(self.data.time) - start_time, terminated
         )
