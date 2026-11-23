@@ -34,6 +34,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steps", type=int, default=200_000)
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--render-training", action="store_true", help="Watch actual training episodes in MuJoCo")
     parser.add_argument("--n-envs", type=int, default=1, help="Simulation workers sharing one policy")
     parser.add_argument("--rollout-steps", type=int, default=2048, help="Steps collected per environment before an update")
     parser.add_argument("--log-window", type=int, default=20, help="Completed episodes in the rolling average")
@@ -128,6 +129,7 @@ def main():
         run_dir, n_envs=args.n_envs, frame_skip=frame_skip,
         episode_seconds=episode_seconds, normalize=normalize,
         reward_mode=reward_mode, reward_warmup=args.reward_warmup,
+        render_training=args.render_training,
     )
 
     # PPO collects a batch of experience, then updates the policy from that batch.
@@ -165,6 +167,7 @@ def main():
         "rollout_samples": args.n_envs * args.rollout_steps,
         "vector_backend": "subprocess" if args.n_envs > 1 else "dummy",
         "early_stopping": False,
+        "render_training": args.render_training,
         "reward_warmup": args.reward_warmup,
         "actor_output_gain": args.actor_output_gain,
         "learn_early_noise": args.learn_early_noise,
@@ -205,6 +208,7 @@ def main():
         ROOT / "src/rl/env.py",
         ROOT / "src/rl/progress.py",
         ROOT / "src/rl/parallel.py",
+        ROOT / "src/rl/watch.py",
         ROOT / "src/rl/exploration.py",
         ROOT / "src/rl/curriculum.py",
         ROOT / "src/rl/stability.py",
@@ -276,6 +280,9 @@ def main():
     if args.reward_warmup:
         callbacks.append(RewardCurriculumSchedule(run_dir/"exploration.csv",args.steps,float(agent.learning_rate),args.noise_start,args.noise_end,args.learn_early_noise))
     callbacks.append(progress)
+    if args.render_training:
+        from rl.watch import TrainingViewer
+        callbacks.append(TrainingViewer())
     if args.eval_every:
         evaluation_env = TrainingOptions(BalanceEnv(frame_skip=frame_skip, episode_seconds=episode_seconds),
                                          normalize=normalize, reward_mode=reward_mode)
@@ -285,7 +292,8 @@ def main():
     print(f"Shared policy: {agent.n_envs} environments x {agent.n_steps} steps = "
           f"{agent.n_envs * agent.n_steps:,} experiences per rollout.", flush=True)
     print(f"Live averages use up to {args.log_window} completed training episodes (with exploration).", flush=True)
-    print("Training runs without a viewer. Press Ctrl+C to stop and save.", flush=True)
+    print("Live viewer enabled." if args.render_training else "Training without a viewer.", flush=True)
+    print("Press Ctrl+C to stop and save.", flush=True)
     try:
         # One training step is one policy decision, not one MuJoCo physics step.
         # PPO finishes whole rollouts, so the actual count can exceed --steps slightly.

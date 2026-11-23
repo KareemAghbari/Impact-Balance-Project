@@ -245,3 +245,35 @@ still uses one separate environment. Thirty-two checks passed, including real Wi
 worker spawning, repeatable independent resets, synchronized curriculum, combined
 progress logging and policy save/load. Only short automated checks have run; the
 full development experiment is to be launched by the user.
+
+### Watching policies and training episodes
+
+Open the successful policy and failed policies in the same MuJoCo viewer:
+
+```powershell
+python .\src\rl\watch.py --run runs\balance_ppo\20261122-132535-917523 runs\balance_ppo\20261122-221822-844198 runs\balance_ppo\20261122-131839-967057
+```
+
+Keys: R replays the current start, N selects the next start seed, B selects the
+next run, C cycles from the random initial policy through saved checkpoints to
+the final policy, and P pauses playback. Trials stop at completion so their result
+can be inspected. The overlay shows the training seed, starting seed, checkpoint,
+pitch error, wheel speeds, chassis speed, displacement and current stationary hold.
+Default playback uses deterministic actions. `--explore` samples actions instead;
+this produces new trials, not recordings of historical training episodes.
+`--speed 0.5` plays at half speed. `--checkpoint PATH` selects a specific saved model.
+
+To watch actual episodes during a new training run, add `--render-training` to
+its training command. The viewer streams actual worker states, including action
+exploration; keys 1-4 select which worker to watch. All four environments still
+contribute to the shared policy. Collection is paced for viewing and is slower,
+so do not use its wall-clock time for a headless speed comparison. Closing the
+training viewer continues training headless. Terminal progress still summarizes
+completed episodes from every worker. Optimization and periodic evaluation can
+pause the visible training action while they run.
+
+Old runs contain checkpoints and logs, not episode recordings. Replaying a
+checkpoint cannot reproduce an exact historical exploratory episode. The live
+viewer is read-only: mouse perturbations are not forwarded to training physics.
+Training-state streaming is disabled by default. Thirty-four checks passed;
+headless replay reproduced the saved seed-1000 hold of 19.188 seconds.

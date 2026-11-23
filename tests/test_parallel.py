@@ -38,7 +38,7 @@ class ParallelTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             env = make_training_env(root, n_envs=4, episode_seconds=.008,
-                                    reward_warmup=True)
+                                    reward_warmup=True, render_training=True)
             evaluation = BalanceEnv(frame_skip=2, episode_seconds=.008)
             try:
                 env.seed(33)
@@ -58,6 +58,9 @@ class ParallelTest(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()):
                     agent.learn(total_timesteps=192, callback=callbacks)
                 self.assertEqual(agent.num_timesteps, 192)
+                states = env.env_method('viewer_state')
+                self.assertEqual(len(states), 4)
+                self.assertTrue(all(s['episode'] > 1 for s in states))
                 strengths = env.get_attr('strength')
                 self.assertTrue(all(abs(v - 1/3) < 1e-6 for v in strengths))
                 with (root / 'periodic_evaluation.csv').open() as stream:
