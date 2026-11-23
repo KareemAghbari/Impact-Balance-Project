@@ -277,3 +277,26 @@ checkpoint cannot reproduce an exact historical exploratory episode. The live
 viewer is read-only: mouse perturbations are not forwarded to training physics.
 Training-state streaming is disabled by default. Thirty-four checks passed;
 headless replay reproduced the saved seed-1000 hold of 19.188 seconds.
+
+### Oscillation diagnosis - 2026-11-23
+
+Compare the failed seed-1 policy with the successful seed-33 policy from the same
+starting condition before changing rewards:
+
+```powershell
+python .\src\rl\diagnose.py --run runs\balance_ppo\20261122-221822-844198 runs\balance_ppo\20261122-132535-917523 --seed 1000
+```
+
+This runs deterministic trials, not training, and writes motion_comparison.png,
+per-trial CSV traces and summary.json under a new runs/diagnostics folder. It plots
+pitch error, observed world-Y angular velocity, torque per wheel, wheel speeds and
+chassis speed. Orange dots identify local pitch reversals; red lines mark falls.
+World-Y angular velocity approximates pitch rate for planar motion; it is not an
+exact Euler pitch derivative for arbitrary 3D rotation. Torque is aligned to the
+state at which the policy selected it, before that action advances physics.
+
+The script checks saved training sources through the playback loader. Model hashes,
+training seed, starting seed, contact time and hold are saved for traceability.
+It does not change rewards, observations, trained weights or pass/fail requirements.
+Growing oscillations suggest instability but do not prove which training change
+will fix it. Review the traces before selecting a pitch-rate reward experiment.
