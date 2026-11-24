@@ -66,7 +66,7 @@ def load_trial(run, checkpoint=None):
         saved = run / 'source_snapshot' / current.name
         if not saved.is_file():
             saved = saved.with_name(legacy_name)
-        if not saved.is_file() or current.read_bytes() != saved.read_bytes():
+        if not saved.is_file() or current.read_text(encoding='utf-8') != saved.read_text(encoding='utf-8'):
             raise ValueError(f'Training source differs: {current.name}')
     agent = load_policy(checkpoint or run / 'final_model.zip')
     env = TrainingOptions(
