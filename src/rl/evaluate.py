@@ -1,3 +1,4 @@
+import tempfile
 import argparse
 import csv
 import json
@@ -37,8 +38,10 @@ def main():
     if args.episodes < 1 or not 0 <= args.seed <= 2**32 - args.episodes:
         parser.error("Use positive episodes and valid nonnegative 32-bit seeds")
     agent, env, _ = load_trial(args.run, args.run / f"{args.model}_model.zip")
-    output = args.run / "evaluation" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    output.mkdir(parents=True)
+    evaluations = args.run / "evaluation"
+    evaluations.mkdir(parents=True, exist_ok=True)
+    prefix = datetime.now().strftime("%Y%m%d-%H%M%S-")
+    output = Path(tempfile.mkdtemp(prefix=prefix, dir=evaluations))
     (output / "evaluation_settings.json").write_text(json.dumps(dict(model=args.model, seed=args.seed, episodes=args.episodes, summary_only=args.summary_only), indent=2), encoding="utf-8")
     summaries, traces = [], []
     try:
