@@ -13,7 +13,7 @@ Install the packages in `requirements.txt` and select that Python interpreter. O
 | evaluate.py | Test the selected policy and plot angle, angular speed, wheel speed, travel speed and torque |
 | watch.py | Open the trained policy in MuJoCo |
 
-Evaluation and playback use the latest finished run by default. Set `PLAYBACK_RUN` in settings to select another folder. In playback, R replays a start, N changes the start, B switches between loaded runs and P pauses. Set `LIVE_VIEW = True` to watch training.
+Evaluation and playback use the latest finished run by default. Set `PLAYBACK_RUN` in settings to select another folder. In playback, R replays a start, N changes the start, B switches between loaded runs C cycles through saved policies (including the best checkpoint), and P pauses. Set `LIVE_VIEW = True` to watch training.
 
 ## Experiment
 

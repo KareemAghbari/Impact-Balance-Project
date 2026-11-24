@@ -81,7 +81,7 @@ def checkpoints(run):
     paths = [run / 'initial_model.zip']
     paths += sorted((run / 'checkpoints').glob('balance_ppo_*_steps.zip'),
                     key=lambda p: int(p.stem.split('_')[-2]))
-    paths.append(run / 'final_model.zip')
+    paths.extend([run / 'best_model.zip', run / 'final_model.zip'])
     return [p for p in paths if p.exists()]
 
 
