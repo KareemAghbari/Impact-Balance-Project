@@ -13,19 +13,20 @@ from rl.curriculum import CurriculumPolicy
 
 
 class RewardCurriculumTest(unittest.TestCase):
-    def test_variance_is_learned_first_then_frozen_for_decay(self):
+    def test_rollout_noise_matches_schedule(self):
         with tempfile.TemporaryDirectory() as directory:
             env=RewardCurriculum(BalanceEnv(frame_skip=1,episode_seconds=.008))
             agent=PPO(CurriculumPolicy,env,seed=1,n_steps=8,batch_size=8,n_epochs=1)
             path=Path(directory)/"noise.csv"
-            callback=RewardCurriculumSchedule(path,24,.0003,.05,.0005,learn_early=True)
+            callback=RewardCurriculumSchedule(path,24,.0003,.05,.0005)
             agent.learn(total_timesteps=24,callback=callback)
             with path.open() as stream:
                 rows=list(csv.DictReader(stream))
-            self.assertEqual([r["noise_learned"] for r in rows],["True","True","False"])
+            for row in rows:
+                expected = noise_at(int(row["training_steps"]) / 24, .05, .0005)
+                self.assertAlmostEqual(float(row["action_std"]), expected)
+            self.assertEqual(len(rows), 3)
             self.assertFalse(agent.policy.log_std.requires_grad)
-            self.assertEqual(agent.target_kl,.02)
-            self.assertIsNotNone(callback.decay_start_std)
             env.close()
 
     def test_damping_applies_once_at_each_curriculum_stage(self):

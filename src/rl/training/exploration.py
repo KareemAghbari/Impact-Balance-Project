@@ -1,45 +1,8 @@
 import csv
 import json
-import math
 
 import numpy as np
-import torch
 from stable_baselines3.common.callbacks import BaseCallback
-
-
-def scheduled_std(step, total_steps, start, end, decay_fraction=0.8):
-    if total_steps <= 0 or not all(math.isfinite(v) for v in (start, end, decay_fraction)) or not 0 < end <= start or not 0 < decay_fraction <= 1:
-        raise ValueError("Use positive steps, start >= end > 0, and a valid decay fraction")
-    fraction = min(max(step / (total_steps * decay_fraction), 0.0), 1.0)
-    return math.exp(math.log(start) + fraction * (math.log(end) - math.log(start)))
-
-
-class ScheduledExploration(BaseCallback):
-    def __init__(self, path, total_steps, start=0.01, end=0.0005):
-        super().__init__()
-        scheduled_std(0, total_steps, start, end)
-        self.path, self.total_steps, self.start, self.end = path, total_steps, start, end
-
-    def _on_training_start(self):
-        # PPO learns the mean action. This experiment sets the noise separately.
-        self.model.policy.log_std.requires_grad_(False)
-
-    def _on_rollout_start(self):
-        # Keep the same distribution width during collection and its PPO updates.
-        std = scheduled_std(self.model.num_timesteps, self.total_steps, self.start, self.end)
-        with torch.no_grad():
-            self.model.policy.log_std.fill_(math.log(std))
-        row = dict(training_steps=self.model.num_timesteps, action_std=std, torque_std_nm=0.2 * std)
-        new = not self.path.exists()
-        with self.path.open("a", newline="", encoding="utf-8") as stream:
-            writer = csv.DictWriter(stream, fieldnames=list(row))
-            if new:
-                writer.writeheader()
-            writer.writerow(row)
-        self.logger.record("exploration/action_std", std)
-
-    def _on_step(self):
-        return True
 
 
 class PeriodicEvaluation(BaseCallback):

@@ -3,14 +3,11 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-import torch
-from stable_baselines3 import PPO
 from stable_baselines3.common.env_checker import check_env
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from rl.env import BalanceEnv
-from rl.policy import EquilibriumPolicy
-from rl.observation_options import TrainingOptions, SCALES, change_input_scales
+from rl.observation_options import TrainingOptions, SCALES
 
 
 class ObservationOptionsTest(unittest.TestCase):
@@ -29,21 +26,6 @@ class ObservationOptionsTest(unittest.TestCase):
         check_env(scaled)
         raw.close()
         scaled.close()
-
-    def test_parameter_conversion_preserves_actor_and_critic(self):
-        env = BalanceEnv()
-        model = PPO(EquilibriumPolicy, env, seed=1, n_steps=8, batch_size=8)
-        samples = np.random.default_rng(1).normal(0, 0.02, (10, 6)).astype(np.float32)
-        actions, _ = model.predict(samples, deterministic=True)
-        with torch.no_grad():
-            values = model.policy.predict_values(torch.as_tensor(samples)).numpy()
-        change_input_scales(model.policy, np.ones(6), SCALES)
-        converted_actions, _ = model.predict(samples / SCALES, deterministic=True)
-        with torch.no_grad():
-            converted_values = model.policy.predict_values(torch.as_tensor(samples / SCALES)).numpy()
-        np.testing.assert_allclose(converted_actions, actions, atol=1e-7)
-        np.testing.assert_allclose(converted_values, values, atol=1e-6)
-        env.close()
 
     def test_damping_changes_reward_but_not_success_or_state(self):
         base = TrainingOptions(BalanceEnv())

@@ -7,7 +7,6 @@ import gymnasium as gym
 import torch
 from stable_baselines3.common.callbacks import BaseCallback
 from environments.balance_env import read_observation
-from rl.curriculum import rest_fraction
 
 
 def phase(step,total):
@@ -55,54 +54,37 @@ class RewardCurriculum(gym.Wrapper):
         return observation,reward,terminated,truncated,info
 
 
-def learned_phase_lr(remaining,start):
-    return start*(1e-6/start)**rest_fraction(1-remaining,1)
-
-
 class RewardCurriculumSchedule(BaseCallback):
-    def __init__(self,path,total_steps,start_lr,noise_start,noise_end,learn_early=False):
+    def __init__(self, path, total_steps, start_lr, noise_start, noise_end):
         super().__init__()
-        self.path,self.total,self.start_lr=path,total_steps,start_lr
-        self.noise_start,self.noise_end=noise_start,noise_end
-        self.learn_early=learn_early
-        self.decay_start_std=None
+        self.path = path
+        self.total = total_steps
+        self.start_lr = start_lr
+        self.noise_start = noise_start
+        self.noise_end = noise_end
 
     def _on_training_start(self):
-        if self.learn_early:
-            self.model.policy.log_std.requires_grad_(True)
-            self.model.lr_schedule=partial(learned_phase_lr,start=self.start_lr)
-            return
         self.model.policy.log_std.requires_grad_(False)
-        self.model.lr_schedule=partial(learning_rate_at,start=self.start_lr,
-                                      noise_start=self.noise_start,noise_end=self.noise_end)
+        self.model.lr_schedule = partial(
+            learning_rate_at, start=self.start_lr,
+            noise_start=self.noise_start, noise_end=self.noise_end,
+        )
 
     def _on_rollout_start(self):
-        step=self.model.num_timesteps
-        strength=rest_fraction(step,self.total) if self.learn_early else phase(step,self.total)
-        learned_phase=self.learn_early and step/self.total<0.4
-        if learned_phase:
-            std=float(self.model.policy.log_std.exp().detach().cpu().mean())
-        elif self.learn_early:
-            if self.decay_start_std is None:
-                self.decay_start_std=float(self.model.policy.log_std.exp().detach().cpu().mean())
-                self.model.policy.log_std.requires_grad_(False)
-                self.model.target_kl=0.02
-            fraction=min(1.0,(step/self.total-0.4)/0.4)
-            std=self.decay_start_std*(self.noise_end/self.decay_start_std)**fraction
-        else:
-            std=noise_at(step/self.total,self.noise_start,self.noise_end)
-        self.training_env.env_method("set_reward_strength",strength)
+        step = self.model.num_timesteps
+        strength = phase(step, self.total)
+        std = noise_at(step / self.total, self.noise_start, self.noise_end)
+        self.training_env.env_method("set_reward_strength", strength)
         self.model.policy.rest_strength.fill_(strength)
-        if not learned_phase:
-            with torch.no_grad():
-                self.model.policy.log_std.fill_(math.log(std))
-        self.logger.record("curriculum/rest_strength",strength)
-        self.logger.record("curriculum/reward_strength",strength)
-        row=dict(training_steps=step,action_std=std,torque_std_nm=.2*std,
-                 reward_strength=strength,rest_strength=strength,noise_learned=learned_phase,decay_start_std=self.decay_start_std)
-        new=not self.path.exists()
-        with self.path.open("a",newline="",encoding="utf-8") as stream:
-            writer=csv.DictWriter(stream,fieldnames=list(row))
+        with torch.no_grad():
+            self.model.policy.log_std.fill_(math.log(std))
+        self.logger.record("curriculum/rest_strength", strength)
+        self.logger.record("curriculum/reward_strength", strength)
+        row = dict(training_steps=step, action_std=std, torque_std_nm=0.2 * std,
+                   reward_strength=strength, rest_strength=strength)
+        new = not self.path.exists()
+        with self.path.open("a", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(row))
             if new:
                 writer.writeheader()
             writer.writerow(row)
