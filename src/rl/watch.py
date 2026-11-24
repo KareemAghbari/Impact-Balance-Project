@@ -52,14 +52,21 @@ def load_policy(path):
 
 def load_trial(run, checkpoint=None):
     settings = json.loads((run / 'settings.json').read_text(encoding='utf-8'))
-    sources = ['env.py', 'reward.py', 'policy.py', 'observation_options.py']
-    if settings.get('balance_curriculum'):
-        sources.append('curriculum.py')
-    for name in sources:
-        if (run / 'source_snapshot' / name).read_bytes() != (ROOT / 'src/rl' / name).read_bytes():
-            raise ValueError(f'Training source differs: {name}')
-    for current in [ROOT / 'models/reference_robot.xml', ROOT / 'src/environments/balance_env.py']:
-        if (run / 'source_snapshot' / current.name).read_bytes() != current.read_bytes():
+    sources = {
+        ROOT / 'src/rl/env.py': 'gym_balance_env.py',
+        ROOT / 'src/rl/reward.py': 'standing_reward.py',
+        ROOT / 'models/reference_robot.xml': 'reference_robot.xml',
+        ROOT / 'src/environments/balance_env.py': 'balance_env.py',
+    }
+    for flag, name in [('center_policy', 'policy.py'), ('balance_curriculum', 'curriculum.py'),
+                       ('training_options', 'observation_options.py')]:
+        if settings.get(flag):
+            sources[ROOT / 'src/rl' / name] = name
+    for current, legacy_name in sources.items():
+        saved = run / 'source_snapshot' / current.name
+        if not saved.is_file():
+            saved = saved.with_name(legacy_name)
+        if not saved.is_file() or current.read_bytes() != saved.read_bytes():
             raise ValueError(f'Training source differs: {current.name}')
     agent = load_policy(checkpoint or run / 'final_model.zip')
     env = TrainingOptions(
@@ -83,7 +90,6 @@ class TrainingViewer(BaseCallback):
         super().__init__()
         self.worker = 0
         self.viewer = None
-        self.episodes = {}
         self.next_frame = 0.0
 
     def handle_key(self, key):

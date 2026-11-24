@@ -13,15 +13,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from rl.watch import load_policy
+from rl.watch import load_trial
 from rl.settings import selected_run
-from rl.env import BalanceEnv
-from rl.observation_options import TrainingOptions
 from environments.balance_env import read_observation
-
-
-# Use the same hold measurements as training.
-EvaluationEnv = BalanceEnv
 
 
 def write_csv(path, rows):
@@ -42,39 +36,7 @@ def main():
     args.run = args.run or selected_run()
     if args.episodes < 1 or not 0 <= args.seed <= 2**32 - args.episodes:
         parser.error("Use positive episodes and valid nonnegative 32-bit seeds")
-    settings = json.loads((args.run / "settings.json").read_text(encoding="utf-8"))
-
-    # Check that model and environment sources match.
-    snapshot = args.run / "source_snapshot"
-    for current, old_name in (
-        (ROOT / "src/rl/env.py", "gym_balance_env.py"),
-        (ROOT / "src/rl/reward.py", "standing_reward.py"),
-        (ROOT / "src/environments/balance_env.py", "balance_env.py"),
-        (ROOT / "models/reference_robot.xml", "reference_robot.xml"),
-    ):
-        saved = snapshot / current.name
-        if not saved.exists():
-            saved = snapshot / old_name
-        if not saved.exists() or saved.read_bytes() != current.read_bytes():
-            parser.error(f"Environment snapshot differs: {current.name}. Use matching training code.")
-
-    if settings.get("center_policy"):
-        policy_source = ROOT / "src/rl/policy.py"
-        if (snapshot / "policy.py").read_bytes() != policy_source.read_bytes():
-            parser.error("Policy source differs from training snapshot")
-
-    if settings.get("balance_curriculum") and (snapshot / "curriculum.py").read_bytes() != (ROOT / "src/rl/curriculum.py").read_bytes():
-        parser.error("Curriculum policy source differs from training snapshot")
-
-    if settings.get("training_options"):
-        if (snapshot / "observation_options.py").read_bytes() != (ROOT / "src/rl/observation_options.py").read_bytes():
-            parser.error("Observation/reward wrapper differs from training snapshot")
-
-    agent = load_policy(args.run / f"{args.model}_model.zip")
-    env = EvaluationEnv(frame_skip=settings["frame_skip"], episode_seconds=settings["episode_seconds"])
-    if settings.get("training_options"):
-        env = TrainingOptions(env, normalize=settings.get("normalize_observations", False),
-                              reward_mode=settings.get("reward_mode", "base"))
+    agent, env, _ = load_trial(args.run, args.run / f"{args.model}_model.zip")
     output = args.run / "evaluation" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     output.mkdir(parents=True)
     (output / "evaluation_settings.json").write_text(json.dumps(dict(model=args.model, seed=args.seed, episodes=args.episodes, summary_only=args.summary_only), indent=2), encoding="utf-8")
