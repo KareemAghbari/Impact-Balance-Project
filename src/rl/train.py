@@ -40,7 +40,8 @@ def main():
                     rollout_steps_per_env=cfg.ROLLOUT_STEPS, training_options=True,
                     balance_curriculum=True, normalize_observations=False,
                     frame_skip=2, episode_seconds=20, training_mode='from_scratch',
-                    curriculum_steps=cfg.CURRICULUM_STEPS, min_episodes=cfg.MIN_EPISODES)
+                    curriculum_steps=cfg.CURRICULUM_STEPS, min_episodes=cfg.MIN_EPISODES,
+                    late_lr_half_life_steps=cfg.LATE_LR_HALF_LIFE_STEPS)
     metadata = run / 'settings.json'
     metadata.write_text(json.dumps(settings, indent=2))
     agent.save(run / 'initial_model')
@@ -56,9 +57,11 @@ def main():
     print(f'Run folder: {run}', flush=True)
     try:
         agent.learn(cfg.CURRICULUM_STEPS, callback=[schedule, *callbacks])
-        # Keep the final curriculum settings while collecting the remaining episodes.
-        agent.lr_schedule = lambda _: 1e-6
         while progress.episodes < cfg.MIN_EPISODES:
+            # Use total decisions so starting another learning block never resets the rate.
+            extra_steps = max(0, agent.num_timesteps - cfg.CURRICULUM_STEPS)
+            rate = 1e-6 * 0.5 ** (extra_steps / cfg.LATE_LR_HALF_LIFE_STEPS)
+            agent.lr_schedule = lambda _, rate=rate: rate
             agent.learn(cfg.WORKERS * cfg.ROLLOUT_STEPS * 8, callback=callbacks,
                         reset_num_timesteps=False)
     finally:
