@@ -28,6 +28,21 @@ class RewardCurriculumTest(unittest.TestCase):
             self.assertIsNotNone(callback.decay_start_std)
             env.close()
 
+    def test_damping_applies_once_at_each_curriculum_stage(self):
+        from rl.observation_options import TrainingOptions
+        for strength in (0.0, 0.5, 1.0):
+            rewards = []
+            for mode in ("base", "damped"):
+                env = RewardCurriculum(TrainingOptions(BalanceEnv(), reward_mode=mode))
+                env.reset(seed=1)
+                env.set_reward_strength(strength)
+                _, reward, _, _, info = env.step(np.array([0.2], dtype=np.float32))
+                rewards.append(reward)
+                env.close()
+            penalty = info["pitch_rate_penalty"]
+            self.assertGreater(penalty, 0)
+            self.assertAlmostEqual(rewards[0] - rewards[1], penalty)
+
     def test_noise_and_phase_endpoints(self):
         self.assertEqual(phase(50,100),0)
         self.assertAlmostEqual(phase(70,100),.5)
