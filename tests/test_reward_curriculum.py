@@ -8,7 +8,7 @@ import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
 from rl.env import BalanceEnv
-from rl.reward_curriculum import RewardCurriculum,RewardCurriculumSchedule,phase,noise_at,learning_rate_at
+from rl.training.reward_curriculum import RewardCurriculum,RewardCurriculumSchedule,phase,noise_at,learning_rate_at
 from rl.curriculum import CurriculumPolicy
 
 

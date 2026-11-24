@@ -10,7 +10,7 @@ from stable_baselines3 import PPO
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from rl.env import BalanceEnv
-from rl.exploration import ScheduledExploration, PeriodicEvaluation, scheduled_std
+from rl.training.exploration import ScheduledExploration, PeriodicEvaluation, scheduled_std
 
 
 class ExplorationTest(unittest.TestCase):

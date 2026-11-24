@@ -7,7 +7,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from rl.env import BalanceEnv
-from rl.parallel import TrainingState
+from rl.training.parallel import TrainingState
 
 
 class WatchTest(unittest.TestCase):

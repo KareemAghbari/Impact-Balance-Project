@@ -16,6 +16,7 @@ from stable_baselines3.common.callbacks import BaseCallback
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'src'))
 from environments.balance_env import model, read_observation
+from rl.settings import selected_run
 from rl.env import BalanceEnv
 from rl.observation_options import TrainingOptions
 
@@ -44,6 +45,11 @@ def draw(viewer, data, title, status, hold, controls):
     viewer.sync()
 
 
+def load_policy(path):
+    # Playback only needs the weights. Older runs used different training schedules.
+    return PPO.load(path, device='cpu', custom_objects={'lr_schedule': lambda _: 0.0})
+
+
 def load_trial(run, checkpoint=None):
     settings = json.loads((run / 'settings.json').read_text(encoding='utf-8'))
     sources = ['env.py', 'reward.py', 'policy.py', 'observation_options.py']
@@ -55,7 +61,7 @@ def load_trial(run, checkpoint=None):
     for current in [ROOT / 'models/reference_robot.xml', ROOT / 'src/environments/balance_env.py']:
         if (run / 'source_snapshot' / current.name).read_bytes() != current.read_bytes():
             raise ValueError(f'Training source differs: {current.name}')
-    agent = PPO.load(checkpoint or run / 'final_model.zip', device='cpu')
+    agent = load_policy(checkpoint or run / 'final_model.zip')
     env = TrainingOptions(
         BalanceEnv(frame_skip=settings['frame_skip'], episode_seconds=settings['episode_seconds']),
         normalize=settings.get('normalize_observations', False),
@@ -118,7 +124,7 @@ class TrainingViewer(BaseCallback):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--run', type=Path, nargs='+', required=True)
+    parser.add_argument('--run', type=Path, nargs='+')
     parser.add_argument('--seed', type=int, default=1000)
     parser.add_argument('--checkpoint', type=Path)
     parser.add_argument('--explore', action='store_true')
@@ -126,6 +132,7 @@ def main():
     parser.add_argument('--headless', action='store_true')
     parser.add_argument('--episodes', type=int, default=1)
     args = parser.parse_args()
+    args.run = args.run or [selected_run()]
     if not math.isfinite(args.speed) or args.speed <= 0 or args.episodes < 1:
         parser.error('Use positive speed and episode count')
     if not 0 <= args.seed <= 2**32 - args.episodes:

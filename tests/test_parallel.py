@@ -13,10 +13,10 @@ from stable_baselines3 import PPO
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from rl.curriculum import CurriculumPolicy
 from rl.env import BalanceEnv
-from rl.exploration import PeriodicEvaluation
-from rl.parallel import make_training_env
-from rl.progress import TrainingProgress
-from rl.reward_curriculum import RewardCurriculumSchedule
+from rl.training.exploration import PeriodicEvaluation
+from rl.training.parallel import make_training_env
+from rl.training.progress import TrainingProgress
+from rl.training.reward_curriculum import RewardCurriculumSchedule
 
 
 class ParallelTest(unittest.TestCase):

@@ -9,10 +9,12 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from stable_baselines3 import PPO
+
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+from rl.watch import load_policy
+from rl.settings import selected_run
 from rl.env import BalanceEnv
 from rl.observation_options import TrainingOptions
 from environments.balance_env import read_observation
@@ -31,12 +33,13 @@ def write_csv(path, rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run", type=Path, required=True, help="Folder printed by train.py")
+    parser.add_argument("--run", type=Path, help="Folder printed by train.py")
     parser.add_argument("--episodes", type=int, default=10)
     parser.add_argument("--seed", type=int, default=1000)
     parser.add_argument("--model", choices=("final", "best"), default="final")
     parser.add_argument("--summary-only", action="store_true", help="Save metrics without full traces or per-trial plots")
     args = parser.parse_args()
+    args.run = args.run or selected_run()
     if args.episodes < 1 or not 0 <= args.seed <= 2**32 - args.episodes:
         parser.error("Use positive episodes and valid nonnegative 32-bit seeds")
     settings = json.loads((args.run / "settings.json").read_text(encoding="utf-8"))
@@ -67,7 +70,7 @@ def main():
         if (snapshot / "observation_options.py").read_bytes() != (ROOT / "src/rl/observation_options.py").read_bytes():
             parser.error("Observation/reward wrapper differs from training snapshot")
 
-    agent = PPO.load(str(args.run / f"{args.model}_model.zip"), device="cpu")
+    agent = load_policy(args.run / f"{args.model}_model.zip")
     env = EvaluationEnv(frame_skip=settings["frame_skip"], episode_seconds=settings["episode_seconds"])
     if settings.get("training_options"):
         env = TrainingOptions(env, normalize=settings.get("normalize_observations", False),
@@ -97,6 +100,7 @@ def main():
                 if not args.summary_only:
                     traces.append(dict(seed=seed, time_s=info["sim_time"],
                     pitch_error_deg=float(np.rad2deg(raw[0])),
+                    angular_y_deg_s=float(np.rad2deg(raw[1])),
                     left_rad_s=float(raw[2]), right_rad_s=float(raw[3]),
                     speed_m_s=float(np.linalg.norm(raw[4:6])), torque_nm=info["torque_nm"]))
                 if terminated or truncated:
@@ -119,10 +123,10 @@ def main():
 
     # Plot the first trial. The CSV retains every trial for later comparisons.
     first = [r for r in traces if r["seed"] == args.seed]
-    fig, axes = plt.subplots(4, 1, figsize=(10, 10), sharex=True)
+    fig, axes = plt.subplots(5, 1, figsize=(10, 10), sharex=True)
     for axis, keys, label in zip(axes,
-        [("pitch_error_deg",), ("left_rad_s", "right_rad_s"), ("speed_m_s",), ("torque_nm",)],
-        ["Pitch error (deg)", "Wheel speeds (rad/s)", "Chassis speed (m/s)", "Torque per wheel (Nm)"]):
+        [("pitch_error_deg",), ("left_rad_s", "right_rad_s"), ("speed_m_s",), ("torque_nm",), ("angular_y_deg_s",)],
+        ["Pitch error (deg)", "Wheel speeds (rad/s)", "Chassis speed (m/s)", "Torque per wheel (Nm)", "Angular Y (deg/s)"]):
         for key in keys:
             axis.plot([r["time_s"] for r in first], [r[key] for r in first], label=key)
         axis.set_ylabel(label)
