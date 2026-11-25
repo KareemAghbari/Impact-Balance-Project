@@ -25,6 +25,8 @@ The current experiment uses four environments, 512 decisions per worker per roll
 
 ## Noise-free balance results
 
+Open the [v0.1.0 package](versions/v0.1.0/README.md) to run the saved baseline.
+
 Three PPO policies trained from scratch. Each saved checkpoint passed all 20 evaluation starts (2000–2019) with exploration off. A pass required 10 continuous seconds of stationary balance and survival through the 20-second trial.
 
 | Training seed | Selected checkpoint | Passed | Falls |

@@ -1,0 +1,16 @@
+{
+  "seed": 1,
+  "reward_mode": "damped",
+  "n_envs": 4,
+  "rollout_steps_per_env": 512,
+  "training_options": true,
+  "balance_curriculum": true,
+  "normalize_observations": false,
+  "frame_skip": 2,
+  "episode_seconds": 20,
+  "training_mode": "from_scratch",
+  "curriculum_steps": 491520,
+  "min_episodes": 1000,
+  "actual_steps": 1622016,
+  "completed_episodes": 1002
+}

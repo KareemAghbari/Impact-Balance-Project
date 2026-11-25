@@ -1,0 +1,75 @@
+<mujoco model="Impact Balance Reference Robot">
+  <compiler angle="degree"/>
+  <option timestep="0.002" gravity="0 0 -9.81"/>
+
+  <default>
+    <geom friction="1.0 0.005 0.0001" condim="3"/>
+  </default>
+
+  <worldbody>
+    <light pos="0 0 2"/>
+    <geom name="floor" type="plane" size="3 3 0.1"
+          rgba="0.3 0.3 0.3 1"/>
+
+    <!-- Axle starts 5 mm above the wheel's resting height. -->
+    <body name="chassis_box" pos="0 0 0.0375" euler="0 0 0">
+      <freejoint name="chassis_base"/>
+
+      <!-- Reference body mass, center of mass, and rotational inertia. -->
+      <inertial
+          pos="0.00155 0 0.031"
+          mass="0.244"
+          fullinertia="0.0006945 0.0006536 0.0001937 0 -0.000013447 0"/>
+
+      <!-- Provisional chassis dimensions: 40 × 70 × 185 mm. -->
+      <geom name="chassis_box" type="box"
+            pos="0 0 0.075" size="0.020 0.035 0.0925"
+            rgba="0.15 0.55 0.85 1"/>
+
+      <!-- Massless marker at the body's center of mass. -->
+      <site name="body_com_marker" type="sphere"
+            pos="0.00155 0 0.031" size="0.004"
+            rgba="1 0.2 0.2 1"/>
+
+      <!-- Wheel centers are provisionally 120 mm apart. -->
+      <body name="wheel" pos="0 0.060 0">
+        <joint name="axle" type="hinge" axis="0 1 0"/>
+
+        <inertial pos="0 0 0" mass="0.029"
+                  diaginertia="0.000011729 0.000021531 0.000011729"/>
+
+        <!-- Cylinder size is radius and half-width, in metres. -->
+        <geom name="wheel_geom" type="cylinder"
+              size="0.0325 0.0125" euler="90 0 0"
+              rgba="0.1 0.1 0.1 1"/>
+
+        <site name="wheel_marker" type="sphere"
+              pos="0.022 0.0135 0" size="0.003"
+              rgba="1 0.5 0.1 1"/>
+      </body>
+
+      <body name="second_wheel" pos="0 -0.060 0">
+        <joint name="second_axle" type="hinge" axis="0 1 0"/>
+
+        <inertial pos="0 0 0" mass="0.029"
+                  diaginertia="0.000011729 0.000021531 0.000011729"/>
+
+        <geom name="second_wheel_geom" type="cylinder"
+              size="0.0325 0.0125" euler="90 0 0"
+              rgba="0.1 0.1 0.1 1"/>
+
+        <site name="second_wheel_marker" type="sphere"
+              pos="0.022 -0.0135 0" size="0.003"
+              rgba="1 0.5 0.1 1"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- Provisional torque limits of ±0.20 N·m per wheel. -->
+    <motor name="wheel_motor" joint="axle"
+           gear="1" ctrllimited="true" ctrlrange="-0.20 0.20"/>
+    <motor name="second_wheel_motor" joint="second_axle"
+           gear="1" ctrllimited="true" ctrlrange="-0.20 0.20"/>
+  </actuator>
+</mujoco>
