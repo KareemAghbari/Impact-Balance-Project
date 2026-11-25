@@ -23,6 +23,18 @@ Each action applies up to 0.20 N m to both wheels for 4 ms. On each reset the ro
 
 The current experiment uses four environments, 512 decisions per worker per rollout, and training seed 1. The reward encourages small pitch error and low wheel and chassis speeds. Damped mode also penalizes rapid tipping throughout the curriculum. Training completes the curriculum and continues with the final settings until at least 1,000 training episodes finish. Early falls count as completed episodes.
 
+## Noise-free balance results
+
+Three PPO policies trained from scratch. Each saved checkpoint passed all 20 evaluation starts (2000–2019) with exploration off. A pass required 10 continuous seconds of stationary balance and survival through the 20-second trial.
+
+| Training seed | Selected checkpoint | Passed | Falls |
+|---|---:|---:|---:|
+| 1 | 550,000 steps | 20/20 | 0 |
+| 2 | 400,000 steps | 20/20 | 0 |
+| 3 | 250,000 steps | 20/20 | 0 |
+
+Seed 3 stopped training early, so these results compare the saved policies. In a separate three-minute trial from start 2000, seed 3 stayed upright for 180 seconds and held still for 175.99 consecutive seconds.
+
 ## Source layout
 
 - `src/rl/env.py` and `reward.py` define the task and base scoring. `observation_options.py` applies the pitch-rate penalty.
