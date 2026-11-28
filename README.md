@@ -47,3 +47,7 @@ Seed 3 stopped training early, so these results compare the saved policies. In a
 - `tests/` checks simulation, reward, training and playback behavior. Run `python -m unittest discover -s tests` from the repository root.
 
 Run folders contain weights, settings, training measurements and evaluation traces. The default output directory is a sibling archive configured in settings.
+
+## Noisy balance
+
+Open the [v0.2.0 package](versions/v0.2.0/README.md) to watch the saved policy balance with noisy pitch, gyro and wheel readings under varied tire-floor friction.
