@@ -51,3 +51,7 @@ Run folders contain weights, settings, training measurements and evaluation trac
 ## Noisy balance
 
 Open the [v0.2.0 package](versions/v0.2.0/README.md) to watch the saved policy balance with noisy pitch, gyro and wheel readings under varied tire-floor friction.
+
+## Projectile recovery and straight-line driving
+
+Use the [v3 playground](versions/v0.3.0/README.md) for keyboard driving, recovery training and replay of saved strikes.

@@ -1,0 +1,26 @@
+# v0.3.0 | Projectile recovery pilot
+
+Run `python versions/v0.3.0/train_recovery.py` from the project root. Each run writes four checkpoints and a paired baseline/final evaluation CSV to the private experiment archive. Training starts from the v0.1.0 PPO weights and feeds them the same observer estimates and sensor noise used by v0.2.0. Sliding friction varies between 0.6 and 1.0 per episode.
+
+## First launch range
+
+The training projectile weighs 15 g. At 0.5 to 1.1 m/s its horizontal incident momentum is 0.0075 to 0.0165 N s. Across an 85 mm lever arm, absorbing that momentum would impart about 0.00064 to 0.00140 N m s about the axle. For comparison, the two motors together can supply 0.40 N m, or 0.0016 N m s in one 4 ms decision at full command. The earlier 0.30 N half-sine push over 0.15 seconds delivers 0.02865 N s. An impact can have a higher peak force and can transfer more momentum through rebound. These figures set a starting range. The simulator measures contact impulse and checks actual survival. The interactive playground has a separate, heavier 150 g ball.
+
+Before training, four starting conditions must survive a verified chassis hit at the upper speed. The trainer tries 1.1, 0.8 and 0.5 m/s in that order. During training it samples direction and speed, lets the robot stand quietly for 0.25 s after at least 2 s of simulation, and launches once. The 4 ms policy drives the wheels with the same per-wheel 0.20 N m limit.
+
+## Reward and evaluation
+
+Each physics step earns up to one reward unit per second for small tilt and pitch rate. Wheel motion is allowed while catching the lean. At the first chassis hit the environment clears the old hold. Extending the longest new stationary hold earns up to ten additional units per episode. A fall costs three units. A successful trial survives and completes ten consecutive seconds meeting the original tilt, wheel speed, chassis speed and contact limits after impact. This pilot compares the final checkpoint with the frozen baseline on ten identical scenarios. PID comparison, wider impact severities and independent final validation follow.
+
+
+## Recovery limit sweep
+
+Run `python versions/v0.3.0/map_limits.py` to screen mass and speed, adapt the gyro response, train at the first all-fall severity and compare on fresh strikes. Targets vary from 3 to 15 cm above the axle. trials.csv records target and actual contact heights in metres. The 0.40 N m ceiling is a simulation motor upgrade.
+
+## Robotics lab playground
+
+Run `python versions/v0.3.0/play_projectile.py --build drive3 --ball-grams 200 --speed 4` for the stronger simulated drivetrain. Select `--build drive3-v2` to use the original standing policy on that build, or `--build v2` for the original reference robot. Press F/B for a front/rear strike, J/L for a fingertip push and R to repeat a start. Playback uses the four saved policies in the checkpoints folder. Compare the drivetrain variants with compare_drive.py.
+
+## Straight-line driving
+
+Run `python versions/v0.3.0/play_projectile.py --straight --ball-grams 60 --speed 2`. Focus the viewer, hold W/S to move, release to brake, F/B to fire and R to reset. The straight-line model uses one shared motor command. Its weights are in checkpoints/straight.zip. On 20 evaluation starts it passed 20/20 with a 60 g ball at 1.5 to 2 m/s and 7/20 with a 200 g ball at 4 m/s.

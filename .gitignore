@@ -5,3 +5,5 @@ __pycache__/
 /docs/
 /runs/
 /src/rl/watch_runs.py
+/versions/v0.3.0/runs/
+/versions/v0.3.0/__pycache__/
