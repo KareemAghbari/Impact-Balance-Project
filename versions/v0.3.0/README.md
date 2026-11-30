@@ -37,3 +37,5 @@ The interactive straight-line playground loads the frozen driving policy and the
 Across these 40 matched hard strikes, feedback reduced falls from 19 to one. A surviving trial could still fail the speed-tracking or stationary-hold requirement. Simulation wheel speeds can exceed realistic motor speeds.
 
 To reproduce a batch, run `python versions/v0.3.0/check_drive_catch.py versions/v0.3.0/checkpoints/drive_catch.json confirmation.csv --first 17600`. Supply a fresh output filename. Each row records the impact, fall, tracking duration, stationary hold and peak axle speed.
+
+A third independent hard set (20800 through 20819) passed 12/20. Across all three sets the published controller passed 47/60, with five falls, seven tracking misses and one stationary-hold miss. Narrowing the speed-feedback threshold tied the released controller on both matched comparison sets. The default stays at 0.60 m/s.
