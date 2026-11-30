@@ -24,3 +24,16 @@ Run `python versions/v0.3.0/play_projectile.py --build drive3 --ball-grams 200 -
 ## Straight-line driving
 
 Run `python versions/v0.3.0/play_projectile.py --straight --ball-grams 60 --speed 2`. Focus the viewer, hold W/S to move, release to brake, F/B to fire and R to reset. The straight-line model uses one shared motor command. Its weights are in checkpoints/straight.zip. On 20 evaluation starts it passed 20/20 with a 60 g ball at 1.5 to 2 m/s and 7/20 with a 200 g ball at 4 m/s.
+
+### Hard-strike controller
+
+The interactive straight-line playground loads the frozen driving policy and the feedback gains in `checkpoints/drive_catch.json`. Add `--ppo-only` to replay the original policy. Both modes share the same robot, torque limit and scoring rules.
+
+| 200 g at 4 m/s | PPO alone | PPO with feedback |
+|---|---:|---:|
+| Seeds 17600 through 17619 | 9/20 | 18/20 |
+| Seeds 19500 through 19519 | 9/20 | 17/20 |
+
+Across these 40 matched hard strikes, feedback reduced falls from 19 to one. A surviving trial could still fail the speed-tracking or stationary-hold requirement. Simulation wheel speeds can exceed realistic motor speeds.
+
+To reproduce a batch, run `python versions/v0.3.0/check_drive_catch.py versions/v0.3.0/checkpoints/drive_catch.json confirmation.csv --first 17600`. Supply a fresh output filename. Each row records the impact, fall, tracking duration, stationary hold and peak axle speed.
