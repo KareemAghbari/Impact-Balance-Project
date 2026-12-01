@@ -50,3 +50,11 @@ Run `python versions/v0.3.0/check_post_impact.py OUTPUT_DIRECTORY` with a new ou
 | 200 g at 4 m/s | 18/20 | 20/20 | 20/20 |
 
 All five previously failed hard strikes hit about 14 to 15 cm above the axle and reached the 1.20 N m per-wheel limit within 100 ms. Immediate braking recovered one of those five starts with either stop mode. The interactive controller continues to use v3 for braking.
+
+### Initial 3D steering
+
+Run `python versions/v0.3.0/steering_drive.py OUTPUT_DIRECTORY --first 33200` with a new output directory. The sequence turns in place, drives an arc in the opposite turn direction, reverses and stops. Seed parity mirrors the turn directions. The runner records a summary for each seed and a telemetry trace for the first one.
+
+The shared torque comes from the existing pitch and drive controller. Turn-rate feedback adds torque on one wheel and subtracts it on the other within the remaining actuator headroom. The shared controller gets the mean wheel speed in both wheel inputs. The full observation includes roll, roll rate, yaw rate, body-relative speeds, separate wheel speeds and the two commands.
+
+Seeds 33200 through 33209 passed 10/10 with no falls and stationary holds of 11.12 to 11.27 seconds. The first prototype was slower in one arc direction. Averaging the wheel inputs to the shared controller brought mean arc speed error below 0.027 m/s in both directions. The initial benchmark runs with no impacts. The next impact scenario uses oblique front and rear face contacts only.
