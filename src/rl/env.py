@@ -106,6 +106,9 @@ class BalanceEnv(gym.Env):
         self.wheel_speed_seconds = 0.0
         self.limit_seconds = 0.0
 
+    def stationary_target_up(self):
+        return np.array([math.sin(balance_pitch), 0, math.cos(balance_pitch)])
+
     def _after_physics_step(self, observation):
         # Measure clean simulator state every 2 ms, not just when PPO acts.
         dt = float(self.model.opt.timestep)
@@ -126,7 +129,7 @@ class BalanceEnv(gym.Env):
         )
         # Full tilt prevents a sideways-leaning robot from passing on pitch alone.
         up = self.data.body("chassis_box").xmat.reshape(3, 3)[:, 2]
-        target_up = np.array([math.sin(balance_pitch), 0, math.cos(balance_pitch)])
+        target_up = self.stationary_target_up()
         tilt = math.acos(float(np.clip(up @ target_up, -1, 1)))
         quiet = (
             grounded and self.fall_pair not in contacts
