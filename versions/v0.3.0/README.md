@@ -39,3 +39,14 @@ Across these 40 matched hard strikes, feedback reduced falls from 19 to one. A s
 To reproduce a batch, run `python versions/v0.3.0/check_drive_catch.py versions/v0.3.0/checkpoints/drive_catch.json confirmation.csv --first 17600`. Supply a fresh output filename. Each row records the impact, fall, tracking duration, stationary hold and peak axle speed.
 
 A third independent hard set (20800 through 20819) passed 12/20. Across all three sets the published controller passed 47/60, with five falls, seven tracking misses and one stationary-hold miss. Narrowing the speed-feedback threshold tied the released controller on both matched comparison sets. The default stays at 0.60 m/s.
+
+### Post-impact braking
+
+Run `python versions/v0.3.0/check_post_impact.py OUTPUT_DIRECTORY` with a new output directory. The three modes share the same seeded starts. Driving checks two continuous seconds of speed tracking. The brake modes command zero at contact and require ten stationary seconds. The v2 comparison switches standing policies after v3 has slowed the robot.
+
+| Strike | Keep driving | Brake with v3 | Brake with v2 handoff |
+|---|---:|---:|---:|
+| 60 g at 1.5 to 2 m/s | 20/20 | 20/20 | 20/20 |
+| 200 g at 4 m/s | 18/20 | 20/20 | 20/20 |
+
+All five previously failed hard strikes hit about 14 to 15 cm above the axle and reached the 1.20 N m per-wheel limit within 100 ms. Immediate braking recovered one of those five starts with either stop mode. The interactive controller continues to use v3 for braking.
