@@ -58,3 +58,7 @@ Run `python versions/v0.3.0/steering_drive.py OUTPUT_DIRECTORY --first 33200` wi
 The shared torque comes from the existing pitch and drive controller. Turn-rate feedback adds torque on one wheel and subtracts it on the other within the remaining actuator headroom. The shared controller gets the mean wheel speed in both wheel inputs. The full observation includes roll, roll rate, yaw rate, body-relative speeds, separate wheel speeds and the two commands.
 
 Seeds 33200 through 33209 passed 10/10 with no falls and stationary holds of 11.12 to 11.27 seconds. The first prototype was slower in one arc direction. Averaging the wheel inputs to the shared controller brought mean arc speed error below 0.027 m/s in both directions. The initial benchmark runs with no impacts. The next impact scenario uses oblique front and rear face contacts only.
+
+### Interactive 3D playground
+
+On Windows, run `python versions/v0.3.0/play_steering.py`. Hold W/S to drive and A/D to turn. Release the keys to brake. F/B launches a 60 g ball at a random point on the selected face, at 8 to 30 degrees off-axis. Brackets change launch speed. R resets the seed and N advances it. The overlay shows the stationary timer and shot status. Side, edge and wheel contacts are blocked before they can apply an impulse. Run with `--smoke` to verify front and rear hits and flank rejection.
