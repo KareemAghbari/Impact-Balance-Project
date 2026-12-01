@@ -62,3 +62,9 @@ Seeds 33200 through 33209 passed 10/10 with no falls and stationary holds of 11.
 ### Interactive 3D playground
 
 On Windows, run `python versions/v0.3.0/play_steering.py`. Hold W/S to drive and A/D to turn. Release the keys to brake. F/B launches a 60 g ball at a random point on the selected face, at 8 to 30 degrees off-axis. Brackets change launch speed. R resets the seed and N advances it. The overlay shows the stationary timer and shot status. Side, edge and wheel contacts are blocked before they can apply an impulse. Run with `--smoke` to verify front and rear hits and flank rejection.
+
+### Matched PPO and PID comparison
+
+The playground accepts `--controller ppo` or `--controller pid`. Run `compare_steering.py OUTPUT.csv` from this directory with the project Python, or invoke the script by path from the project root. Use `--mass .2 --speed 4 --continue-arc` to test continued turning after a 200 g strike.
+
+On 60 matched stationary and brake-at-impact trials both controllers passed 60/60. In a separate 200 g continued-turn test, PPO with feedback passed 10/10 and PID passed 2/10. All PID trials survived and held still for ten seconds. The eight misses came from the two-second post-hit tracking requirement. Both controllers use the same yaw feedback, noise, and torque allocation.
