@@ -21,7 +21,6 @@ __pycache__/
 
 # Local MuJoCo evaluation and training tools
 /MuJoCo settings/
-/Live evaluation.cmd
 /versions/v0.3.0/lab_scene.py
 /versions/v0.3.0/live_evaluation.py
 /versions/v0.3.0/pid_drive.py
@@ -31,4 +30,3 @@ __pycache__/
 /versions/v0.3.0/straight_drive.py
 /versions/v0.3.0/train_recovery.py
 /versions/v0.3.0/train_straight.py
-/versions/v0.3.0/checkpoints/recovery.zip

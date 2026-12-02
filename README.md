@@ -13,7 +13,7 @@ The first clip shows actual early training steps from a fresh run. The second sh
 | Version | Goal and main change | Measured result |
 |---|---|---|
 | [v0.1.0](versions/v0.1.0/) | Learn quiet standing. Correct the balance target for the chassis center of mass. | 20/20 passes for the packaged checkpoint. A separate checkpoint held for 175.99 s in a 180 s trial. |
-| [v0.2.0](versions/v0.2.0/) | Preserve balance with sensor noise and variable friction. Add a motion observer. | 20/20 passes with the observer versus 0/20 on raw readings at 1.5°/s gyro noise SD. |
+| [v0.2.0](versions/v0.2.0/) | Preserve balance with sensor noise and variable friction. Add a motion observer. | 20/20 passes with the observer versus 0/20 on raw readings at 1.5Â°/s gyro noise SD. |
 | [v0.3.0](versions/v0.3.0/) | Drive, steer, and recover from front or rear strikes. Compare PID with PPO + feedback. | 2,184 simulated trials. PPO + feedback passed 94.2% and PID passed 88.2%. Both passed all 260 stationary cases each. |
 
 ## Run the standing baseline
@@ -25,7 +25,7 @@ python -m pip install -r requirements.txt
 python src/rl/watch.py --run versions/v0.1.0 --checkpoint versions/v0.1.0/best_model.zip --seed 2000
 ```
 
-The v3 release contains the saved PPO policy and its impact feedback. The split-screen clip above shows the MuJoCo evaluation setup.
+For the split-screen v3 comparison, run `python versions/v0.3.0/mujoco_settings/live_evaluation.py` or open [Live evaluation.cmd](Live%20evaluation.cmd) on Windows with the original project environment.
 
 ## Repository layout
 
