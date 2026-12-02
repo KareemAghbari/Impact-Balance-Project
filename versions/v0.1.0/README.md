@@ -1,13 +1,20 @@
-# v0.1.0 | Noise-free balance
+# v0.1.0 · Noise-free balance
 
-This milestone packages the seed-1 PPO checkpoint saved at 550,000 decisions. It is the starting policy for the next phase. The robot starts from a random lean within 3 degrees of its balance angle, using fixed friction and clean observations.
+**Goal.** Recover from a random starting lean within ±3° and hold still for ten continuous seconds.
 
-Install the dependencies from the root of the repository and run these commands from that folder with the project Python.
+![Saved PPO checkpoint holding the robot upright in MuJoCo](../../media/standing.gif)
+
+The chassis center of mass sits slightly forward of the axle. Setting the target to the calculated equilibrium of **−2.862°** reduced rolling drift. PPO then learned to command both wheels using pitch, pitch rate, wheel speeds, and chassis velocity.
+
+| Metric | Result |
+|---|---:|
+| Seed-1 checkpoint at 550,000 decisions | 20/20 passes |
+| Independent seed-3 long trial | 180 s upright, 175.99 s continuously still |
+
+The 20-second test required both wheels grounded, tilt within 1°, wheel speed below 0.05 rad/s, and chassis speed below 0.005 m/s.
 
 ```powershell
 python src/rl/watch.py --run versions/v0.1.0 --checkpoint versions/v0.1.0/best_model.zip --seed 2000
 ```
 
-Add `--headless --episodes 20` to replay all 20 evaluation starts without a window. The snapshot files let playback verify the simulator and reward against the training run.
-
-See [results.md](results.md) for the validation scores and the late learning-rate comparison.
+See the [training excerpt](../../media/training.gif) and [checkpoint results](results.md).
