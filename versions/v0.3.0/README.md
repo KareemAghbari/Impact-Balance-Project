@@ -72,3 +72,7 @@ On 60 matched stationary and brake-at-impact trials both controllers passed 60/6
 ### Faster driving
 
 Use `play_steering.py --drive-speed .25 --controller pid` for the tuned faster PID or select `--controller ppo` for the PPO hybrid. On two matched sets of continued arcs at 0.25 m/s with 200 g impacts at 4 m/s, both finished 19/20. Original PID passed 6/20. Reproduce with `compare_steering.py OUTPUT.csv --first 35800 --trials 10 --mass .2 --speed 4 --drive-speed .25 --duration 26 --moving-gains 4.5 .22 4.8 .6 --continue-arc` and repeat with seed 35900.
+
+### Paired impact matrix
+
+Run `python versions/v0.3.0/benchmark_impacts.py NEW_OUTPUT_DIRECTORY` from the project root. The tool screens controller settings on separate development starts, then writes paired per-trial CSVs. The main matrix covers straight and angled stationary hits and moving hits at 0.15 and 0.25 m/s. Both controllers passed 20/20 stationary trials. The PPO hybrid passed 16/16 moving mid-height trials, compared with 13/16 for PID. A separate high/low moving sweep passed 15/16 and 14/16, respectively. Each controller fell once in that sweep.
