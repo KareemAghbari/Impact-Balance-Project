@@ -15,11 +15,10 @@ Each physics step earns up to one reward unit per second for small tilt and pitc
 
 ## Recovery limit sweep
 
-Run `python versions/v0.3.0/map_limits.py` to screen mass and speed, adapt the gyro response, train at the first all-fall severity and compare on fresh strikes. Targets vary from 3 to 15 cm above the axle. trials.csv records target and actual contact heights in metres. The 0.40 N m ceiling is a simulation motor upgrade.
 
 ## Robotics lab playground
 
-Run `python versions/v0.3.0/play_projectile.py --build drive3 --ball-grams 200 --speed 4` for the stronger simulated drivetrain. Select `--build drive3-v2` to use the original standing policy on that build, or `--build v2` for the original reference robot. Press F/B for a front/rear strike, J/L for a fingertip push and R to repeat a start. Playback uses the four saved policies in the checkpoints folder. Compare the drivetrain variants with compare_drive.py.
+Run `python versions/v0.3.0/play_projectile.py --build drive3 --ball-grams 200 --speed 4` for the stronger simulated drivetrain. Select `--build drive3-v2` to use the original standing policy on that build, or `--build v2` for the original reference robot. Press F/B for a front/rear strike, J/L for a fingertip push and R to repeat a start. Playback uses the four saved policies in the checkpoints folder.
 
 ## Straight-line driving
 
@@ -36,13 +35,11 @@ The interactive straight-line playground loads the frozen driving policy and the
 
 Across these 40 matched hard strikes, feedback reduced falls from 19 to one. A surviving trial could still fail the speed-tracking or stationary-hold requirement. Simulation wheel speeds can exceed realistic motor speeds.
 
-To reproduce a batch, run `python versions/v0.3.0/check_drive_catch.py versions/v0.3.0/checkpoints/drive_catch.json confirmation.csv --first 17600`. Supply a fresh output filename. Each row records the impact, fall, tracking duration, stationary hold and peak axle speed.
 
 A third independent hard set (20800 through 20819) passed 12/20. Across all three sets the published controller passed 47/60, with five falls, seven tracking misses and one stationary-hold miss. Narrowing the speed-feedback threshold tied the released controller on both matched comparison sets. The default stays at 0.60 m/s.
 
 ### Post-impact braking
 
-Run `python versions/v0.3.0/check_post_impact.py OUTPUT_DIRECTORY` with a new output directory. The three modes share the same seeded starts. Driving checks two continuous seconds of speed tracking. The brake modes command zero at contact and require ten stationary seconds. The v2 comparison switches standing policies after v3 has slowed the robot.
 
 | Strike | Keep driving | Brake with v3 | Brake with v2 handoff |
 |---|---:|---:|---:|
@@ -65,14 +62,12 @@ On Windows, run `python versions/v0.3.0/play_steering.py`. Hold W/S to drive and
 
 ### Matched PPO and PID comparison
 
-The playground accepts `--controller ppo` or `--controller pid`. Run `compare_steering.py OUTPUT.csv` from this directory with the project Python, or invoke the script by path from the project root. Use `--mass .2 --speed 4 --continue-arc` to test continued turning after a 200 g strike.
+The playground accepts `--controller ppo` or `--controller pid`.
 
 On 60 matched stationary and brake-at-impact trials both controllers passed 60/60. In a separate 200 g continued-turn test, PPO with feedback passed 10/10 and PID passed 2/10. All PID trials survived and held still for ten seconds. The eight misses came from the two-second post-hit tracking requirement. Both controllers use the same yaw feedback, noise, and torque allocation.
 
 ### Faster driving
 
-Use `play_steering.py --drive-speed .25 --controller pid` for the tuned faster PID or select `--controller ppo` for the PPO hybrid. On two matched sets of continued arcs at 0.25 m/s with 200 g impacts at 4 m/s, both finished 19/20. Original PID passed 6/20. Reproduce with `compare_steering.py OUTPUT.csv --first 35800 --trials 10 --mass .2 --speed 4 --drive-speed .25 --duration 26 --moving-gains 4.5 .22 4.8 .6 --continue-arc` and repeat with seed 35900.
+Use `play_steering.py --drive-speed .25 --controller pid` for the tuned faster PID or select `--controller ppo` for the PPO hybrid. On two matched sets of continued arcs at 0.25 m/s with 200 g impacts at 4 m/s, both finished 19/20. Original PID passed 6/20.
 
 ### Paired impact matrix
-
-Run `python versions/v0.3.0/benchmark_impacts.py NEW_OUTPUT_DIRECTORY` from the project root. The tool screens controller settings on separate development starts, then writes paired per-trial CSVs. The main matrix covers straight and angled stationary hits and moving hits at 0.15 and 0.25 m/s. Both controllers passed 20/20 stationary trials. The PPO hybrid passed 16/16 moving mid-height trials, compared with 13/16 for PID. A separate high/low moving sweep passed 15/16 and 14/16, respectively. Each controller fell once in that sweep.
