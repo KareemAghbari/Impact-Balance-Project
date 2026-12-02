@@ -1,4 +1,4 @@
-# v0.3.0 Â· Driving and impact recovery
+# v0.3.0 | Driving and impact recovery
 
 **Goal.** Drive and steer after a front or rear hit, then brake and hold still for ten seconds.
 
@@ -8,7 +8,7 @@ Shared torque keeps the chassis balanced. Differential torque turns the robot. T
 
 ## Repeated comparison
 
-Across **1,092 matched scenarios** with a 200 g ball, the controllers faced straight and angled front/rear hits at multiple heights while stationary or driving at 0.15â€“0.25 m/s.
+Across **1,092 matched scenarios** with a 200 g ball, the controllers faced straight and angled front/rear hits at multiple heights while stationary or driving at 0.15 to 0.25 m/s.
 
 | Metric | PPO + feedback | Tuned PID |
 |---|---:|---:|
