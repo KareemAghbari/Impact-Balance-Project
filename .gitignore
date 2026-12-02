@@ -18,3 +18,17 @@ __pycache__/
 /versions/v0.3.0/motion_*.csv
 /versions/v0.3.0/checkpoints/ballast.zip
 /versions/v0.3.0/checkpoints/pilot.zip
+
+# Local MuJoCo evaluation and training tools
+/MuJoCo settings/
+/Live evaluation.cmd
+/versions/v0.3.0/lab_scene.py
+/versions/v0.3.0/live_evaluation.py
+/versions/v0.3.0/pid_drive.py
+/versions/v0.3.0/play_steering.py
+/versions/v0.3.0/recovery_env.py
+/versions/v0.3.0/steering_drive.py
+/versions/v0.3.0/straight_drive.py
+/versions/v0.3.0/train_recovery.py
+/versions/v0.3.0/train_straight.py
+/versions/v0.3.0/checkpoints/recovery.zip
