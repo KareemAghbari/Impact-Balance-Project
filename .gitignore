@@ -7,3 +7,14 @@ __pycache__/
 /src/rl/watch_runs.py
 /versions/v0.3.0/runs/
 /versions/v0.3.0/__pycache__/
+
+# Archived version 3 experiments
+/versions/v0.3.0/calibrate_ballast.py
+/versions/v0.3.0/calibrated_observer.py
+/versions/v0.3.0/light_push.py
+/versions/v0.3.0/play_projectile.py
+/versions/v0.3.0/train_graded_impacts.py
+/versions/v0.3.0/tune_*.py
+/versions/v0.3.0/motion_*.csv
+/versions/v0.3.0/checkpoints/ballast.zip
+/versions/v0.3.0/checkpoints/pilot.zip

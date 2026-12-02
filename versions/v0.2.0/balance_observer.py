@@ -1,4 +1,4 @@
-"""Estimate pitch and pitch rate for the v0.1.0 PPO policy."""
+# Estimate pitch and pitch rate for the v0.1.0 PPO policy.
 import numpy as np
 
 

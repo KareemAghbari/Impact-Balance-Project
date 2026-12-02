@@ -1,4 +1,4 @@
-"""Run the saved balance policy with noisy sensors and variable floor friction."""
+# Run the saved balance policy with noisy sensors and variable floor friction.
 import argparse
 import csv
 from datetime import datetime
@@ -74,7 +74,7 @@ def plot_trials(rows, folder):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description='Run the saved balance policy with noisy sensors and variable floor friction.')
     parser.add_argument("--seed", type=int, default=6100)
     parser.add_argument("--episodes", type=int, default=1)
     parser.add_argument("--pitch-sd", type=float, default=0.1)
