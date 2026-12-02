@@ -2,11 +2,11 @@
 
 A two-wheel MuJoCo robot that learns to balance, drives and steers, and recovers from front and rear impacts. The project compares a PPO policy with corrective feedback against a tuned PID controller.
 
-| PPO training excerpt | Final projectile recovery |
+| PPO training excerpt | PID vs. PPO, three moving impacts |
 |---|---|
-| ![Early steps of a fresh PPO training run in MuJoCo](media/training.gif) | ![Final PPO hybrid turns, takes an angled hit, and brakes](media/impact-recovery.gif) |
+| ![Early steps of a fresh PPO training run in MuJoCo](media/training.gif) | ![PID and PPO side by side recovering from three impacts while moving](media/impact-recovery.gif) |
 
-The first clip shows actual early training steps from a fresh run. The second shows the saved final controller in a scripted demonstration.
+The first clip shows actual early training steps from a fresh run. The second shows both final controllers in the same scripted three-hit demonstration.
 
 ## Milestones
 
@@ -35,3 +35,5 @@ On Windows, [Live evaluation.cmd](Live%20evaluation.cmd) also launches the viewe
 - `tests/` contains software regression tests. Run `python -m unittest discover -s tests`.
 
 The provisional reference model is 0.302 kg. Mass properties were adapted from [Balancio-Kit](https://github.com/udesa-linar/balancio-kit). Results apply to the simulated robot. The highest moving impacts still produced falls, and hardware torque-speed behavior remains unverified.
+
+**Read the demo.** The orange PID robot and cyan PPO robot receive three matched angled throws while driving at a commanded 0.25 m/s. Both then brake and reach a ten-second hold. The clip is sped up. The larger 2,184-trial study is reported separately above.

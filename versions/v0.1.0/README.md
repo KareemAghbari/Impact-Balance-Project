@@ -18,3 +18,9 @@ python src/rl/watch.py --run versions/v0.1.0 --checkpoint versions/v0.1.0/best_m
 ```
 
 See the [training excerpt](../../media/training.gif) and [checkpoint results](results.md).
+
+## What changed and why
+
+The project first checked wheel direction, torque saturation and contact detection with a conventional pitch controller. That made the control sign and fall condition easy to verify. Correcting the equilibrium angle addressed the persistent rolling seen with a zero-degree target. The PPO reward then favored small tilt and low wheel and chassis speeds. The pass rule checks true motion, so a high reward cannot substitute for a ten-second hold.
+
+One action applies the same bounded torque to both wheels for **4 ms**, across two physics steps. A fall ends the episode. Evaluation freezes the policy and turns exploration off. The long trial used a separate seed-3 training checkpoint and is reported separately from the packaged seed-1 policy.

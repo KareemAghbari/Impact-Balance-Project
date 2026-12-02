@@ -14,3 +14,9 @@ The controller reuses the frozen v0.1.0 PPO policy. A motion observer predicts p
 ```powershell
 python versions/v0.2.0/run_noisy_balance.py --watch
 ```
+
+## What changed and why
+
+Sensor noise changes the policy input. Friction changes how wheel torque moves the robot. The benchmark used the same standing checkpoint for both rows to isolate the effect of the observer under the same noise and friction conditions. Strong exponential smoothing was also tried. The added lag hurt response to real changes in pitch rate.
+
+`balance_observer.py` predicts pitch, pitch rate and mean wheel speed every 4 ms, then corrects the estimate with new measurements. `noisy_env.py` provides the observation wrapper for noise experiments. `run_noisy_balance.py` loads the saved policy, applies the noise and friction settings, and runs the viewer or a headless evaluation. Scoring uses the simulator state and the same ten-second hold criteria as v0.1.0.
