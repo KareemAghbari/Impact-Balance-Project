@@ -25,7 +25,7 @@ python -m pip install -r requirements.txt
 python src/rl/watch.py --run versions/v0.1.0 --checkpoint versions/v0.1.0/best_model.zip --seed 2000
 ```
 
-For the split-screen v3 comparison, run `python versions/v0.3.0/mujoco_settings/live_evaluation.py` or open [Live evaluation.cmd](Live%20evaluation.cmd) on Windows with the original project environment.
+For the split-screen v3 comparison, run `python versions/v0.3.0/mujoco_settings/live_evaluation.py`.
 
 ## Repository layout
 

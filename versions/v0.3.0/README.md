@@ -40,4 +40,4 @@ The main study used **2 and 4 m/s** launch speeds, multiple impact heights and a
 python versions/v0.3.0/mujoco_settings/live_evaluation.py
 ```
 
-Use the arrow keys to drive, **T** for the matched demo, and **F/B** for front or rear throws. The Windows launcher in the repository root opens the same viewer.
+Use the arrow keys to drive, **T** for the matched demo, and **F/B** for front or rear throws.
