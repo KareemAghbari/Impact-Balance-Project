@@ -68,3 +68,7 @@ On Windows, run `python versions/v0.3.0/play_steering.py`. Hold W/S to drive and
 The playground accepts `--controller ppo` or `--controller pid`. Run `compare_steering.py OUTPUT.csv` from this directory with the project Python, or invoke the script by path from the project root. Use `--mass .2 --speed 4 --continue-arc` to test continued turning after a 200 g strike.
 
 On 60 matched stationary and brake-at-impact trials both controllers passed 60/60. In a separate 200 g continued-turn test, PPO with feedback passed 10/10 and PID passed 2/10. All PID trials survived and held still for ten seconds. The eight misses came from the two-second post-hit tracking requirement. Both controllers use the same yaw feedback, noise, and torque allocation.
+
+### Faster driving
+
+Use `play_steering.py --drive-speed .25 --controller pid` for the tuned faster PID or select `--controller ppo` for the PPO hybrid. On two matched sets of continued arcs at 0.25 m/s with 200 g impacts at 4 m/s, both finished 19/20. Original PID passed 6/20. Reproduce with `compare_steering.py OUTPUT.csv --first 35800 --trials 10 --mass .2 --speed 4 --drive-speed .25 --duration 26 --moving-gains 4.5 .22 4.8 .6 --continue-arc` and repeat with seed 35900.
